@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SonicWave - Reproductor MP3 Moderno</title>
+    <!-- Tailwind CSS para estilos modernos y responsivos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter de Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons para iconografía limpia -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        spotify: {
+                            base: '#121212',
+                            elevated: '#181818',
+                            highlight: '#282828',
+                            accent: '#1DB954',
+                            accentHover: '#1ed760',
+                            textSubtle: '#b3b3b3'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados para barras de desplazamiento y controles deslizantes */
+        body {
+            background-color: #09090b;
+            color: #ffffff;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Personalización de Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+
+        /* Estilo personalizado para inputs tipo range (barra de progreso y volumen) */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 5px;
+            border-radius: 999px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 14px;
+            width: 14px;
+            border-radius: 50%;
+            background: #ffffff;
+            margin-top: -4.5px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+
+        input[type="range"]:hover::-webkit-slider-thumb {
+            transform: scale(1.2);
+            background: #10b981;
+        }
+
+        /* Animación de ecualizador en la lista de canciones */
+        @keyframes eq-bounce {
+            0%, 100% { height: 4px; }
+            50% { height: 14px; }
+        }
+        .eq-bar {
+            width: 3px;
+            background-color: #10b981;
+            border-radius: 2px;
+            animation: eq-bounce 0.8s ease-in-out infinite;
+        }
+        .eq-bar:nth-child(2) { animation-delay: 0.2s; }
+        .eq-bar:nth-child(3) { animation-delay: 0.4s; }
+
+        /* Efecto de brillo sutil detrás de la carátula */
+        .album-glow {
+            box-shadow: 0 20px 50px -12px rgba(16, 185, 129, 0.25);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-x-hidden">
+
+    <!-- Notificación Toast Flotante (Reemplaza a alert()) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Overlay para Arrastrar y Soltar (Drag & Drop) -->
+    <div id="drop-overlay" class="fixed inset-0 z-40 bg-zinc-950/90 backdrop-blur-md border-4 border-dashed border-emerald-500 rounded-2xl m-4 hidden flex-col items-center justify-center transition-all">
+        <div class="p-6 rounded-full bg-emerald-500/20 text-emerald-400 mb-4 animate-bounce">
+            <i data-lucide="upload-cloud" class="w-16 h-16"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-white mb-2">Suelta tus archivos de audio aquí</h2>
+        <p class="text-zinc-400 text-sm">Soporta formatos MP3, WAV, OGG y M4A</p>
+    </div>
+
+    <!-- Barra Superior / Header -->
+    <header class="w-full border-b border-zinc-800/80 bg-zinc-900/60 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <!-- Logo -->
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <i data-lucide="music" class="w-5 h-5 text-zinc-950 stroke-[2.5]"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight leading-none text-white">Sonic<span class="text-emerald-400">Wave</span></h1>
+                    <span class="text-[11px] text-zinc-400 font-medium">Reproductor Web Local</span>
+                </div>
+            </div>
+
+            <!-- Botón de Carga de Archivos -->
+            <div class="flex items-center gap-3">
+                <input type="file" id="file-input" accept="audio/*" multiple class="hidden">
+                <button id="btn-upload" class="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-zinc-950 font-semibold text-sm px-4 py-2.5 rounded-full transition-all shadow-lg shadow-emerald-500/20 cursor-pointer">
+                    <i data-lucide="folder-plus" class="w-4 h-4 stroke-[2.5]"></i>
+                    <span>Cargar MP3</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Columna Izquierda: Reproductor Principal y Visualizador (7 columnas en escritorio) -->
+        <section class="lg:col-span-7 bg-zinc-900/70 border border-zinc-800/80 rounded-3xl p-5 sm:p-8 flex flex-col justify-between shadow-2xl backdrop-blur-sm">
+            
+            <!-- Información de Pista y Carátula -->
+            <div class="flex flex-col sm:flex-row items-center gap-6 mb-6">
+                <!-- Arte de Álbum Dinámico -->
+                <div id="album-art" class="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700/50 flex items-center justify-center relative overflow-hidden shrink-0 album-glow transition-all duration-500">
+                    <div id="album-gradient" class="absolute inset-0 bg-gradient-to-tr from-emerald-600/30 via-teal-500/10 to-purple-600/30 opacity-80"></div>
+                    <i id="album-icon" data-lucide="disc-3" class="w-20 h-20 text-emerald-400/90 relative z-10 transition-transform duration-700"></i>
+                    <span id="demo-badge" class="absolute top-2.5 right-2.5 bg-zinc-950/80 backdrop-blur-md text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/30 uppercase tracking-wider">Demo</span>
+                </div>
+
+                <!-- Detalles de la Canción -->
+                <div class="flex-1 text-center sm:text-left min-w-0 w-full">
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-800/90 text-zinc-300 text-xs font-medium mb-2">
+                        <span id="status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+                        <span id="playback-status">En pausa</span>
+                    </div>
+                    <h2 id="track-title" class="text-2xl sm:text-3xl font-bold text-white truncate mb-1" title="Selecciona una pista">
+                        Cargando pistas demo...
+                    </h2>
+                    <p id="track-artist" class="text-zinc-400 text-sm sm:text-base truncate mb-4">
+                        Sintetizador Web Audio API
+                    </p>
+                    
+                    <!-- Metadatos técnicos rápidos -->
+                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-zinc-500">
+                        <span id="track-format" class="bg-zinc-800/60 px-2.5 py-1 rounded-lg border border-zinc-700/40">WAV • 44.1 kHz</span>
+                        <span id="track-index-badge" class="bg-zinc-800/60 px-2.5 py-1 rounded-lg border border-zinc-700/40">Pista 1 de 3</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualizador de Audio en Tiempo Real (Canvas) -->
+            <div class="w-full h-32 sm:h-40 bg-zinc-950/90 rounded-2xl border border-zinc-800/90 p-3 mb-6 relative overflow-hidden flex items-end">
+                <canvas id="visualizer-canvas" class="w-full h-full block rounded-xl"></canvas>
+                <div id="visualizer-placeholder" class="absolute inset-0 flex items-center justify-center text-xs text-zinc-500 pointer-events-none">
+                    Presiona Play para activar el visualizador de frecuencias
+                </div>
+            </div>
+
+            <!-- Barra de Progreso Interactiva -->
+            <div class="mb-6">
+                <div class="relative flex items-center group">
+                    <input type="range" id="progress-bar" min="0" max="100" value="0" step="0.1" class="w-full z-10">
+                </div>
+                <div class="flex justify-between text-xs font-medium text-zinc-400 mt-2 tabular-nums">
+                    <span id="current-time">00:00</span>
+                    <span id="total-duration">00:00</span>
+                </div>
+            </div>
+
+            <!-- Controles Principales de Reproducción -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-6">
+                
+                <!-- Botones Centrales (Shuffle, Anterior, Play/Pausa, Siguiente, Repetir) -->
+                <div class="flex items-center justify-center gap-3 sm:gap-5 w-full sm:w-auto">
+                    <!-- Modo Aleatorio -->
+                    <button id="btn-shuffle" title="Modo Aleatorio" class="p-2.5 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-all relative">
+                        <i data-lucide="shuffle" class="w-5 h-5"></i>
+                        <span id="shuffle-dot" class="hidden w-1 h-1 bg-emerald-400 rounded-full absolute bottom-1 left-1/2 -translate-x-1/2"></span>
+                    </button>
+
+                    <!-- Anterior -->
+                    <button id="btn-prev" title="Anterior" class="p-3 rounded-full text-zinc-200 hover:text-white hover:bg-zinc-800 active:scale-95 transition-all">
+                        <i data-lucide="skip-back" class="w-6 h-6 fill-current"></i>
+                    </button>
+
+                    <!-- Play / Pausa -->
+                    <button id="btn-play-pause" title="Reproducir / Pausar" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-zinc-950 flex items-center justify-center shadow-xl shadow-emerald-500/25 transition-all">
+                        <i id="icon-play" data-lucide="play" class="w-7 h-7 fill-current ml-0.5"></i>
+                        <i id="icon-pause" data-lucide="pause" class="w-7 h-7 fill-current hidden"></i>
+                    </button>
+
+                    <!-- Siguiente -->
+                    <button id="btn-next" title="Siguiente" class="p-3 rounded-full text-zinc-200 hover:text-white hover:bg-zinc-800 active:scale-95 transition-all">
+                        <i data-lucide="skip-forward" class="w-6 h-6 fill-current"></i>
+                    </button>
+
+                    <!-- Modo Repetir -->
+                    <button id="btn-repeat" title="Repetir: Desactivado" class="p-2.5 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-all relative">
+                        <i id="icon-repeat" data-lucide="repeat" class="w-5 h-5"></i>
+                        <span id="repeat-one-badge" class="hidden absolute top-1.5 right-1.5 text-[9px] font-extrabold bg-emerald-500 text-zinc-950 w-3.5 h-3.5 rounded-full flex items-center justify-center">1</span>
+                        <span id="repeat-dot" class="hidden w-1 h-1 bg-emerald-400 rounded-full absolute bottom-1 left-1/2 -translate-x-1/2"></span>
+                    </button>
+                </div>
+
+                <!-- Control de Volumen -->
+                <div class="flex items-center gap-3 w-full sm:w-40 bg-zinc-950/60 px-3.5 py-2 rounded-2xl border border-zinc-800/80">
+                    <button id="btn-mute" title="Silenciar" class="text-zinc-400 hover:text-white transition-colors">
+                        <i id="icon-volume" data-lucide="volume-2" class="w-5 h-5"></i>
+                    </button>
+                    <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.8" class="w-full">
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Columna Derecha: Lista de Reproducción / Playlist (5 columnas en escritorio) -->
+        <section class="lg:col-span-5 bg-zinc-900/70 border border-zinc-800/80 rounded-3xl p-5 sm:p-6 flex flex-col h-[520px] sm:h-[560px] shadow-2xl backdrop-blur-sm">
+            
+            <!-- Encabezado de Playlist y Buscador -->
+            <div class="mb-4">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="list-music" class="w-5 h-5 text-emerald-400"></i>
+                        <h3 class="font-bold text-lg text-white">Lista de Reproducción</h3>
+                    </div>
+                    <span id="playlist-count" class="text-xs font-semibold bg-zinc-800 text-zinc-300 px-2.5 py-1 rounded-full">
+                        3 pistas
+                    </span>
+                </div>
+
+                <!-- Barra de Búsqueda -->
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" placeholder="Buscar canción en la lista..." class="w-full bg-zinc-950/80 border border-zinc-800 focus:border-emerald-500/60 focus:outline-none rounded-xl pl-10 pr-8 py-2.5 text-sm text-white placeholder-zinc-500 transition-colors">
+                    <button id="btn-clear-search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Contenedor Desplazable de Canciones -->
+            <div id="playlist-container" class="flex-1 overflow-y-auto space-y-1.5 pr-1">
+                <!-- Las pistas se renderizan dinámicamente aquí -->
+            </div>
+
+            <!-- Pie de Playlist: Zona rápida de Drag & Drop -->
+            <div id="drop-zone-mini" class="mt-4 pt-3 border-t border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
+                <span class="flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    Arrastra archivos MP3 aquí
+                </span>
+                <button id="btn-clear-all" class="text-zinc-500 hover:text-rose-400 transition-colors font-medium">
+                    Limpiar lista
+                </button>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Elemento de Audio HTML5 Nativo (Oculto) -->
+    <audio id="audio-player" preload="metadata"></audio>
+
+    <script>
+        /**
+         * ============================================================================
+         * SONICWAVE - REPRODUCTOR DE MÚSICA MP3 WEB
+         * Arquitectura modular en JavaScript puro con Web Audio API
+         * ============================================================================
+         */
+
+        // Inicializar iconos de Lucide
+        lucide.createIcons();
+
+        // ----------------------------------------------------------------------------
+        // 1. ESTADO GLOBAL DE LA APLICACIÓN
+        // ----------------------------------------------------------------------------
+        const state = {
+            playlist: [],           // Array de objetos: { id, title, artist, duration, url, isDemo, format, color }
+            currentIndex: 0,        // Índice de la canción actual en playlist
+            isPlaying: false,       // Estado de reproducción
+            isShuffle: false,       // Modo aleatorio activo/inactivo
+            repeatMode: 'none',     // 'none' | 'all' | 'one'
+            volume: 0.8,            // Volumen (0.0 a 1.0)
+            isMuted: false,         // Silencio
+            searchQuery: '',        // Texto del filtro de búsqueda
+            audioCtx: null,         // Instancia de AudioContext (Web Audio API)
+            analyser: null,         // Nodo AnalyserNode para el visualizador
+            sourceNode: null,       // MediaElementAudioSourceNode conectado al <audio>
+            animationId: null       // ID del requestAnimationFrame del visualizador
+        };
+
+        // ----------------------------------------------------------------------------
+        // 2. REFERENCIAS AL DOM
+        // ----------------------------------------------------------------------------
+        const dom = {
+            audio: document.getElementById('audio-player'),
+            fileInput: document.getElementById('file-input'),
+            btnUpload: document.getElementById('btn-upload'),
+            dropOverlay: document.getElementById('drop-overlay'),
+            
+            // Info de pista
+            trackTitle: document.getElementById('track-title'),
+            trackArtist: document.getElementById('track-artist'),
+            trackFormat: document.getElementById('track-format'),
+            trackIndexBadge: document.getElementById('track-index-badge'),
+            demoBadge: document.getElementById('demo-badge'),
+            albumArt: document.getElementById('album-art'),
+            albumGradient: document.getElementById('album-gradient'),
+            albumIcon: document.getElementById('album-icon'),
+            statusDot: document.getElementById('status-dot'),
+            playbackStatus: document.getElementById('playback-status'),
+
+            // Visualizador
+            canvas: document.getElementById('visualizer-canvas'),
+            visualizerPlaceholder: document.getElementById('visualizer-placeholder'),
+
+            // Progreso y tiempos
+            progressBar: document.getElementById('progress-bar'),
+            currentTime: document.getElementById('current-time'),
+            totalDuration: document.getElementById('total-duration'),
+
+            // Controles
+            btnPlayPause: document.getElementById('btn-play-pause'),
+            iconPlay: document.getElementById('icon-play'),
+            iconPause: document.getElementById('icon-pause'),
+            btnPrev: document.getElementById('btn-prev'),
+            btnNext: document.getElementById('btn-next'),
+            btnShuffle: document.getElementById('btn-shuffle'),
+            shuffleDot: document.getElementById('shuffle-dot'),
+            btnRepeat: document.getElementById('btn-repeat'),
+            repeatOneBadge: document.getElementById('repeat-one-badge'),
+            repeatDot: document.getElementById('repeat-dot'),
+            btnMute: document.getElementById('btn-mute'),
+            iconVolume: document.getElementById('icon-volume'),
+            volumeSlider: document.getElementById('volume-slider'),
+
+            // Playlist
+            playlistContainer: document.getElementById('playlist-container'),
+            playlistCount: document.getElementById('playlist-count'),
+            searchInput: document.getElementById('search-input'),
+            btnClearSearch: document.getElementById('btn-clear-search'),
+            btnClearAll: document.getElementById('btn-clear-all'),
+            toastContainer: document.getElementById('toast-container')
+        };
+
+        // ----------------------------------------------------------------------------
+        // 3. GENERADOR DE PISTAS DE DEMOSTRACIÓN (SÍNTESIS WAV EN MEMORIA)
+        // ----------------------------------------------------------------------------
+        /**
+         * Genera archivos WAV reales en memoria mediante síntesis matemática para que
+         * el reproductor y el AnalyserNode funcionen sin internet ni enlaces rotos.
+         */
+        function generateDemoTracks() {
+            const demos = [
+                {
+                    title: 'Amanecer Sintético (Demo)',
+                    artist: 'SonicWave Synth Engine',
+                    durationSec: 16,
+                    tempo: 110,
+                    notes: [261.63, 329.63, 392.00, 523.25, 392.00, 329.63], // Arpegio Do Mayor
+                    waveType: 'ambient',
+                    gradient: 'from-emerald-500/40 via-teal-500/20 to-cyan-600/40'
+                },
+                {
+                    title: 'Pulso Nocturno 808 (Demo)',
+                    artist: 'WebAudio Beatmaker',
+                    durationSec: 18,
+                    tempo: 124,
+                    notes: [110.00, 110.00, 130.81, 146.83, 164.81, 130.81], // Línea de bajo electrónica
+                    waveType: 'bass',
+                    gradient: 'from-purple-600/40 via-indigo-500/20 to-blue-600/40'
+                },
+                {
+                    title: 'Horizonte Lo-Fi (Demo)',
+                    artist: 'ChillDSP Studio',
+                    durationSec: 15,
+                    tempo: 85,
+                    notes: [220.00, 261.63, 329.63, 392.00, 440.00, 329.63], // Acordes suaves Am7
+                    waveType: 'lofi',
+                    gradient: 'from-amber-500/40 via-orange-500/20 to-rose-600/40'
+                }
+            ];
+
+            demos.forEach((demo, idx) => {
+                const wavBlob = synthesizeWavBlob(demo.durationSec, demo.notes, demo.tempo, demo.waveType);
+                const objectUrl = URL.createObjectURL(wavBlob);
+
+                state.playlist.push({
+                    id: `demo-${Date.now()}-${idx}`,
+                    title: demo.title,
+                    artist: demo.artist,
+                    duration: demo.durationSec,
+                    url: objectUrl,
+                    isDemo: true,
+                    format: 'WAV • Demo',
+                    gradient: demo.gradient
+                });
+            });
+        }
+
+        /**
+         * Codifica muestras PCM de audio en un Blob WAV estándar reproducible por <audio>
+         */
+        function synthesizeWavBlob(durationSec, frequencies, tempo, style) {
+            const sampleRate = 22050; // Suficiente para buena calidad y generación instantánea
+            const numSamples = sampleRate * durationSec;
+            const buffer = new ArrayBuffer(44 + numSamples * 2);
+            const view = new DataView(buffer);
+
+            // Cabecera RIFF WAV
+            const writeString = (offset, str) => {
+                for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+            };
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + numSamples * 2, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM
+            view.setUint16(22, 1, true); // Mono
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true); // 16-bit
+            writeString(36, 'data');
+            view.setUint32(40, numSamples * 2, true);
+
+            const beatDuration = 60 / tempo;
+
+            for (let i = 0; i < numSamples; i++) {
+                const t = i / sampleRate;
+                const beatIndex = Math.floor(t / (beatDuration / 2));
+                const noteFreq = frequencies[beatIndex % frequencies.length];
+                const noteTime = t % (beatDuration / 2);
+
+                // Envolvente ADSR suave para evitar clics
+                const envelope = Math.exp(-noteTime * (style === 'bass' ? 4.5 : 2.5));
+                
+                // Síntesis aditiva (fundamental + armónicos)
+                let sample = Math.sin(2 * Math.PI * noteFreq * t) * 0.45 * envelope;
+                sample += Math.sin(2 * Math.PI * (noteFreq * 1.5) * t) * 0.18 * envelope;
+
+                // Añadir pulso rítmico (bombo sintetizado cada tiempo)
+                const kickTime = t % beatDuration;
+                if (kickTime < 0.15) {
+                    const kickFreq = 120 * Math.exp(-kickTime * 22);
+                    sample += Math.sin(2 * Math.PI * kickFreq * kickTime) * 0.45 * Math.exp(-kickTime * 15);
+                }
+
+                // Fade in y Fade out global de 0.5s
+                if (t < 0.5) sample *= (t / 0.5);
+                if (t > durationSec - 0.5) sample *= ((durationSec - t) / 0.5);
+
+                // Limitar amplitud [-1, 1] y escribir PCM 16-bit
+                sample = Math.max(-1, Math.min(1, sample));
+                view.setInt16(44 + i * 2, sample * 32767, true);
+            }
+
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        // ----------------------------------------------------------------------------
+        // 4. WEB AUDIO API Y VISUALIZADOR DE FRECUENCIAS
+        // ----------------------------------------------------------------------------
+        /**
+         * Inicializa el contexto de audio tras una interacción del usuario (política de navegadores)
+         */
+        function initAudioContext() {
+            if (!state.audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                state.audioCtx = new AudioContextClass();
+                state.analyser = state.audioCtx.createAnalyser();
+                state.analyser.fftSize = 128; // 64 barras de frecuencia suaves
+                state.analyser.smoothingTimeConstant = 0.82;
+
+                // Conectar el elemento <audio> al analizador y luego a los altavoces
+                state.sourceNode = state.audioCtx.createMediaElementSource(dom.audio);
+                state.sourceNode.connect(state.analyser);
+                state.analyser.connect(state.audioCtx.destination);
+            }
+
+            if (state.audioCtx.state === 'suspended') {
+                state.audioCtx.resume();
+            }
+        }
+
+        /**
+         * Ajusta la resolución interna del Canvas al tamaño real en pantalla (Retina/HiDPI)
+         */
+        function resizeCanvas() {
+            const rect = dom.canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            dom.canvas.width = (rect.width - 24) * dpr;
+            dom.canvas.height = (rect.height - 24) * dpr;
+            const ctx = dom.canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+        }
+
+        /**
+         * Bucle de renderizado del visualizador de espectro en tiempo real
+         */
+        function renderVisualizer() {
+            state.animationId = requestAnimationFrame(renderVisualizer);
+
+            const ctx = dom.canvas.getContext('2d');
+            const width = dom.canvas.width / (window.devicePixelRatio || 1);
+            const height = dom.canvas.height / (window.devicePixelRatio || 1);
+
+            ctx.clearRect(0, 0, width, height);
+
+            if (!state.analyser || !state.isPlaying) {
+                // Dibujar línea base sutil cuando está en pausa
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.15)';
+                ctx.fillRect(0, height - 3, width, 3);
+                return;
+            }
+
+            const bufferLength = state.analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            state.analyser.getByteFrequencyData(dataArray);
+
+            // Solo usar el 75% inferior del espectro donde está la mayor energía musical
+            const usefulBins = Math.floor(bufferLength * 0.75);
+            const gap = 4;
+            const barWidth = Math.max(3, (width - (usefulBins - 1) * gap) / usefulBins);
+
+            for (let i = 0; i < usefulBins; i++) {
+                const value = dataArray[i];
+                const percent = value / 255;
+                const barHeight = Math.max(4, percent * (height - 8));
+
+                const x = i * (barWidth + gap);
+                const y = height - barHeight;
+
+                // Gradiente vertical esmeralda a cian
+                const gradient = ctx.createLinearGradient(0, y, 0, height);
+                gradient.addColorStop(0, '#34d399'); // Emerald 400
+                gradient.addColorStop(0.5, '#10b981'); // Emerald 500
+                gradient.addColorStop(1, '#047857'); // Emerald 700
+
+                ctx.fillStyle = gradient;
+
+                // Dibujar barra con bordes superiores redondeados
+                ctx.beginPath();
+                if (ctx.roundRect) {
+                    ctx.roundRect(x, y, barWidth, barHeight, [4, 4, 0, 0]);
+                } else {
+                    ctx.rect(x, y, barWidth, barHeight);
+                }
+                ctx.fill();
+            }
+        }
+
+        // ----------------------------------------------------------------------------
+        // 5. LÓGICA DE REPRODUCCIÓN Y CONTROLES
+        // ----------------------------------------------------------------------------
+        function loadTrack(index, autoPlay = false) {
+            if (state.playlist.length === 0) {
+                resetPlayerUI();
+                return;
+            }
+
+            // Asegurar índice válido
+            if (index < 0) index = state.playlist.length - 1;
+            if (index >= state.playlist.length) index = 0;
+
+            state.currentIndex = index;
+            const track = state.playlist[index];
+
+            dom.audio.src = track.url;
+            dom.audio.load();
+
+            // Actualizar UI de información
+            dom.trackTitle.textContent = track.title;
+            dom.trackTitle.title = track.title;
+            dom.trackArtist.textContent = track.artist;
+            dom.trackFormat.textContent = track.format;
+            dom.trackIndexBadge.textContent = `Pista ${index + 1} de ${state.playlist.length}`;
+            
+            // Mostrar u ocultar etiqueta "Demo"
+            if (track.isDemo) {
+                dom.demoBadge.classList.remove('hidden');
+            } else {
+                dom.demoBadge.classList.add('hidden');
+            }
+
+            // Actualizar color del gradiente de carátula
+            dom.albumGradient.className = `absolute inset-0 bg-gradient-to-tr ${track.gradient || 'from-emerald-600/30 via-teal-500/10 to-purple-600/30'} opacity-80 transition-all duration-500`;
+
+            // Resetear barra de progreso
+            dom.progressBar.value = 0;
+            updateSliderFill(dom.progressBar, 0);
+            dom.currentTime.textContent = '00:00';
+            dom.totalDuration.textContent = track.duration ? formatTime(track.duration) : '00:00';
+
+            renderPlaylist();
+
+            if (autoPlay) {
+                playAudio();
+            } else {
+                updatePlayPauseUI(false);
+            }
+        }
+
+        async function playAudio() {
+            if (state.playlist.length === 0) {
+                showToast('Agrega archivos MP3 para comenzar a reproducir', 'info');
+                return;
+            }
+
+            try {
+                initAudioContext();
+                await dom.audio.play();
+                state.isPlaying = true;
+                updatePlayPauseUI(true);
+                renderPlaylist();
+            } catch (error) {
+                console.error('Error al reproducir audio:', error);
+                showToast('No se pudo reproducir este archivo de audio', 'error');
+                state.isPlaying = false;
+                updatePlayPauseUI(false);
+            }
+        }
+
+        function pauseAudio() {
+            dom.audio.pause();
+            state.isPlaying = false;
+            updatePlayPauseUI(false);
+            renderPlaylist();
+        }
+
+        function togglePlayPause() {
+            if (state.isPlaying) {
+                pauseAudio();
+            } else {
+                playAudio();
+            }
+        }
+
+        function playNext(fromEnded = false) {
+            if (state.playlist.length === 0) return;
+
+            // Si terminó la canción y está en modo "Repetir Una"
+            if (fromEnded && state.repeatMode === 'one') {
+                dom.audio.currentTime = 0;
+                playAudio();
+                return;
+            }
+
+            // Si terminó la última canción y repetir está desactivado
+            if (fromEnded && state.repeatMode === 'none' && !state.isShuffle && state.currentIndex === state.playlist.length - 1) {
+                pauseAudio();
+                dom.audio.currentTime = 0;
+                return;
+            }
+
+            let nextIndex;
+            if (state.isShuffle && state.playlist.length > 1) {
+                // Elegir un índice aleatorio distinto al actual
+                do {
+                    nextIndex = Math.floor(Math.random() * state.playlist.length);
+                } while (nextIndex === state.currentIndex);
+            } else {
+                nextIndex = (state.currentIndex + 1) % state.playlist.length;
+            }
+
+            loadTrack(nextIndex, true);
+        }
+
+        function playPrev() {
+            if (state.playlist.length === 0) return;
+
+            // Si lleva más de 3 segundos reproducidos, reiniciar la canción actual
+            if (dom.audio.currentTime > 3) {
+                dom.audio.currentTime = 0;
+                return;
+            }
+
+            let prevIndex;
+            if (state.isShuffle && state.playlist.length > 1) {
+                do {
+                    prevIndex = Math.floor(Math.random() * state.playlist.length);
+                } while (prevIndex === state.currentIndex);
+            } else {
+                prevIndex = (state.currentIndex - 1 + state.playlist.length) % state.playlist.length;
+            }
+
+            loadTrack(prevIndex, true);
+        }
+
+        function toggleShuffle() {
+            state.isShuffle = !state.isShuffle;
+            if (state.isShuffle) {
+                dom.btnShuffle.classList.replace('text-zinc-400', 'text-emerald-400');
+                dom.shuffleDot.classList.remove('hidden');
+                showToast('Modo aleatorio activado');
+            } else {
+                dom.btnShuffle.classList.replace('text-emerald-400', 'text-zinc-400');
+                dom.shuffleDot.classList.add('hidden');
+                showToast('Modo aleatorio desactivado');
+            }
+        }
+
+        function cycleRepeatMode() {
+            const modes = ['none', 'all', 'one'];
+            const nextIdx = (modes.indexOf(state.repeatMode) + 1) % modes.length;
+            state.repeatMode = modes[nextIdx];
+
+            dom.repeatOneBadge.classList.add('hidden');
+            dom.repeatDot.classList.add('hidden');
+            dom.btnRepeat.classList.replace('text-emerald-400', 'text-zinc-400');
+
+            if (state.repeatMode === 'all') {
+                dom.btnRepeat.classList.replace('text-zinc-400', 'text-emerald-400');
+                dom.repeatDot.classList.remove('hidden');
+                dom.btnRepeat.title = 'Repetir: Toda la lista';
+                showToast('Repetir toda la lista');
+            } else if (state.repeatMode === 'one') {
+                dom.btnRepeat.classList.replace('text-zinc-400', 'text-emerald-400');
+                dom.repeatOneBadge.classList.remove('hidden');
+                dom.btnRepeat.title = 'Repetir: Pista actual';
+                showToast('Repetir pista actual');
+            } else {
+                dom.btnRepeat.title = 'Repetir: Desactivado';
+                showToast('Repetición desactivada');
+            }
+        }
+
+        // ----------------------------------------------------------------------------
+        // 6. GESTIÓN DE ARCHIVOS LOCALES Y PLAYLIST
+        // ----------------------------------------------------------------------------
+        /**
+         * Procesa una lista de archivos File subidos por input o Drag & Drop
+         */
+        function handleFilesUpload(fileList) {
+            const files = Array.from(fileList);
+            const audioFiles = files.filter(file => 
+                file.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|flac)$/i.test(file.name)
+            );
+
+            if (audioFiles.length === 0) {
+                showToast('Por favor selecciona archivos de audio válidos (MP3, WAV, OGG)', 'error');
+                return;
+            }
+
+            const gradients = [
+                'from-emerald-500/40 via-teal-500/20 to-cyan-600/40',
+                'from-blue-600/40 via-indigo-500/20 to-violet-600/40',
+                'from-rose-500/40 via-pink-500/20 to-purple-600/40',
+                'from-amber-500/40 via-orange-500/20 to-red-600/40'
+            ];
+
+            const wasEmpty = state.playlist.length === 0;
+            const firstNewIndex = state.playlist.length;
+
+            audioFiles.forEach((file, idx) => {
+                const objectUrl = URL.createObjectURL(file);
+                // Limpiar extensión del nombre del archivo para usarlo como título
+                const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
+                const ext = file.name.split('.').pop().toUpperCase();
+
+                const trackObj = {
+                    id: `local-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+                    title: cleanTitle,
+                    artist: 'Archivo Local',
+                    duration: null, // Se calculará al leer metadatos
+                    url: objectUrl,
+                    isDemo: false,
+                    format: `${ext} • ${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+                    gradient: gradients[(firstNewIndex + idx) % gradients.length]
+                };
+
+                // Leer duración real en segundo plano usando un elemento Audio temporal
+                extractAudioDuration(trackObj);
+                state.playlist.push(trackObj);
+            });
+
+            renderPlaylist();
+            showToast(`${audioFiles.length} ${audioFiles.length === 1 ? 'canción añadida' : 'canciones añadidas'}`, 'success');
+
+            // Si la lista estaba vacía o solo tenía demos y el usuario subió su música, cargar la primera subida
+            if (wasEmpty) {
+                loadTrack(0, true);
+            } else {
+                dom.trackIndexBadge.textContent = `Pista ${state.currentIndex + 1} de ${state.playlist.length}`;
+            }
+        }
+
+        /**
+         * Extrae la duración en segundos de una pista local para mostrarla en la lista
+         */
+        function extractAudioDuration(trackObj) {
+            const tempAudio = new Audio();
+            tempAudio.preload = 'metadata';
+            tempAudio.src = trackObj.url;
+            tempAudio.addEventListener('loadedmetadata', () => {
+                if (isFinite(tempAudio.duration)) {
+                    trackObj.duration = tempAudio.duration;
+                    renderPlaylist();
+                    // Si es la canción activa, actualizar duración total
+                    if (state.playlist[state.currentIndex]?.id === trackObj.id) {
+                        dom.totalDuration.textContent = formatTime(trackObj.duration);
+                    }
+                }
+                tempAudio.src = ''; // Liberar referencia temporal
+            });
+        }
+
+        /**
+         * Elimina una canción de la lista y libera la memoria de su URL.createObjectURL
+         */
+        function removeTrack(id, event) {
+            if (event) event.stopPropagation();
+
+            const indexToRemove = state.playlist.findIndex(t => t.id === id);
+            if (indexToRemove === -1) return;
+
+            const trackToRemove = state.playlist[indexToRemove];
+
+            // Liberar memoria del Blob URL
+            if (trackToRemove.url && trackToRemove.url.startsWith('blob:')) {
+                URL.revokeObjectURL(trackToRemove.url);
+            }
+
+            const isRemovingCurrent = indexToRemove === state.currentIndex;
+            state.playlist.splice(indexToRemove, 1);
+
+            if (state.playlist.length === 0) {
+                pauseAudio();
+                dom.audio.src = '';
+                state.currentIndex = 0;
+                resetPlayerUI();
+                renderPlaylist();
+                return;
+            }
+
+            if (isRemovingCurrent) {
+                // Si se eliminó la que sonaba, cargar la siguiente en esa misma posición
+                const nextIdx = indexToRemove >= state.playlist.length ? 0 : indexToRemove;
+                loadTrack(nextIdx, state.isPlaying);
+            } else if (indexToRemove < state.currentIndex) {
+                // Ajustar el índice actual si se eliminó una anterior
+                state.currentIndex--;
+                dom.trackIndexBadge.textContent = `Pista ${state.currentIndex + 1} de ${state.playlist.length}`;
+            } else {
+                dom.trackIndexBadge.textContent = `Pista ${state.currentIndex + 1} de ${state.playlist.length}`;
+            }
+
+            renderPlaylist();
+        }
+
+        /**
+         * Limpia toda la lista de reproducción y libera todas las URLs en memoria
+         */
+        function clearAllTracks() {
+            if (state.playlist.length === 0) return;
+
+            pauseAudio();
+            dom.audio.src = '';
+
+            state.playlist.forEach(track => {
+                if (track.url && track.url.startsWith('blob:')) {
+                    URL.revokeObjectURL(track.url);
+                }
+            });
+
+            state.playlist = [];
+            state.currentIndex = 0;
+            resetPlayerUI();
+            renderPlaylist();
+            showToast('Lista de reproducción vaciada');
+        }
+
+        // ----------------------------------------------------------------------------
+        // 7. ACTUALIZACIÓN DE INTERFAZ Y RENDERIZADO
+        // ----------------------------------------------------------------------------
+        function renderPlaylist() {
+            const query = state.searchQuery.toLowerCase().trim();
+            const filtered = state.playlist.filter(track => 
+                track.title.toLowerCase().includes(query) || 
+                track.artist.toLowerCase().includes(query)
+            );
+
+            dom.playlistCount.textContent = `${state.playlist.length} ${state.playlist.length === 1 ? 'pista' : 'pistas'}`;
+            dom.playlistContainer.innerHTML = '';
+
+            if (state.playlist.length === 0) {
+                dom.playlistContainer.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center p-6 text-zinc-500">
+                        <i data-lucide="music-2" class="w-12 h-12 mb-3 text-zinc-700"></i>
+                        <p class="text-sm font-medium text-zinc-400">Tu lista está vacía</p>
+                        <p class="text-xs mt-1">Haz clic en "Cargar MP3" o arrastra tus canciones aquí</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            if (filtered.length === 0) {
+                dom.playlistContainer.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center p-6 text-zinc-500">
+                        <i data-lucide="search-x" class="w-10 h-10 mb-2 text-zinc-700"></i>
+                        <p class="text-sm">No se encontraron canciones para "${escapeHtml(state.searchQuery)}"</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            filtered.forEach((track) => {
+                const realIndex = state.playlist.findIndex(t => t.id === track.id);
+                const isActive = realIndex === state.currentIndex;
+
+                const item = document.createElement('div');
+                item.className = `group flex items-center justify-between gap-3 p-2.5 rounded-xl cursor-pointer transition-all ${
+                    isActive 
+                        ? 'bg-emerald-500/15 border border-emerald-500/30 text-white' 
+                        : 'hover:bg-zinc-800/70 border border-transparent text-zinc-300'
+                }`;
+
+                item.onclick = () => {
+                    if (isActive) {
+                        togglePlayPause();
+                    } else {
+                        loadTrack(realIndex, true);
+                    }
+                };
+
+                // Indicador izquierdo (Número, icono Play o Ecualizador animado)
+                let leftIndicator = `<span class="text-xs font-medium text-zinc-500 w-5 text-center group-hover:hidden">${realIndex + 1}</span>
+                                     <i data-lucide="play" class="w-4 h-4 text-white hidden group-hover:block mx-auto fill-current"></i>`;
+
+                if (isActive && state.isPlaying) {
+                    leftIndicator = `
+                        <div class="flex items-end justify-center gap-0.5 h-4 w-5">
+                            <span class="eq-bar"></span>
+                            <span class="eq-bar"></span>
+                            <span class="eq-bar"></span>
+                        </div>
+                    `;
+                } else if (isActive) {
+                    leftIndicator = `<i data-lucide="volume-2" class="w-4 h-4 text-emerald-400 mx-auto"></i>`;
+                }
+
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                        <div class="w-6 flex items-center justify-center shrink-0">
+                            ${leftIndicator}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-semibold truncate ${isActive ? 'text-emerald-400' : 'text-zinc-100'}">
+                                ${escapeHtml(track.title)}
+                            </p>
+                            <div class="flex items-center gap-2 text-xs text-zinc-500">
+                                <span class="truncate">${escapeHtml(track.artist)}</span>
+                                ${track.isDemo ? '<span class="text-[10px] px-1.5 py-0.2 bg-zinc-800 text-zinc-400 rounded">Demo</span>' : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-xs text-zinc-400 tabular-nums">
+                            ${track.duration ? formatTime(track.duration) : '--:--'}
+                        </span>
+                        <button class="btn-delete p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-zinc-900/80 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all" title="Eliminar de la lista">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+
+                // Asignar evento de eliminación sin disparar reproducción
+                const deleteBtn = item.querySelector('.btn-delete');
+                deleteBtn.addEventListener('click', (e) => removeTrack(track.id, e));
+
+                dom.playlistContainer.appendChild(item);
+            });
+
+            lucide.createIcons();
+        }
+
+        function updatePlayPauseUI(playing) {
+            if (playing) {
+                dom.iconPlay.classList.add('hidden');
+                dom.iconPause.classList.remove('hidden');
+                dom.playbackStatus.textContent = 'Reproduciendo';
+                dom.statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+                dom.visualizerPlaceholder.classList.add('hidden');
+                dom.albumIcon.classList.add('animate-spin');
+                dom.albumIcon.style.animationDuration = '12s';
+            } else {
+                dom.iconPlay.classList.remove('hidden');
+                dom.iconPause.classList.add('hidden');
+                dom.playbackStatus.textContent = 'En pausa';
+                dom.statusDot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+                dom.albumIcon.classList.remove('animate-spin');
+            }
+        }
+
+        function resetPlayerUI() {
+            dom.trackTitle.textContent = 'Sin canciones cargadas';
+            dom.trackArtist.textContent = 'Sube tus archivos MP3 para empezar';
+            dom.trackFormat.textContent = '---';
+            dom.trackIndexBadge.textContent = '0 pistas';
+            dom.demoBadge.classList.add('hidden');
+            dom.currentTime.textContent = '00:00';
+            dom.totalDuration.textContent = '00:00';
+            dom.progressBar.value = 0;
+            updateSliderFill(dom.progressBar, 0);
+            dom.visualizerPlaceholder.classList.remove('hidden');
+            updatePlayPauseUI(false);
+        }
+
+        /**
+         * Pinta el relleno de progreso de los inputs range (progreso y volumen)
+         */
+        function updateSliderFill(slider, percentage) {
+            const clamped = Math.max(0, Math.min(100, percentage));
+            slider.style.background = `linear-gradient(to right, #10b981 ${clamped}%, #27272a ${clamped}%)`;
+        }
+
+        /**
+         * Muestra notificaciones flotantes no intrusivas
+         */
+        function showToast(message, type = 'default') {
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'border-emerald-500/40 bg-zinc-900/95 text-emerald-300',
+                error: 'border-rose-500/40 bg-zinc-900/95 text-rose-300',
+                info: 'border-sky-500/40 bg-zinc-900/95 text-sky-300',
+                default: 'border-zinc-700 bg-zinc-900/95 text-zinc-200'
+            };
+
+            toast.className = `px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md text-xs font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-0 opacity-100 ${colors[type] || colors.default}`;
+            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+
+            dom.toastContainer.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+
+        // Utilidades
+        function formatTime(seconds) {
+            if (!isFinite(seconds) || seconds < 0) return '00:00';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // ----------------------------------------------------------------------------
+        // 8. EVENT LISTENERS (CONTROLES, AUDIO, DRAG & DROP, TECLADO)
+        // ----------------------------------------------------------------------------
+        function setupEventListeners() {
+            // Botón de carga y selector de archivos
+            dom.btnUpload.addEventListener('click', () => dom.fileInput.click());
+            dom.fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFilesUpload(e.target.files);
+                    e.target.value = ''; // Permitir volver a subir el mismo archivo si se borró
+                }
+            });
+
+            // Controles de reproducción
+            dom.btnPlayPause.addEventListener('click', togglePlayPause);
+            dom.btnNext.addEventListener('click', () => playNext(false));
+            dom.btnPrev.addEventListener('click', playPrev);
+            dom.btnShuffle.addEventListener('click', toggleShuffle);
+            dom.btnRepeat.addEventListener('click', cycleRepeatMode);
+
+            // Eventos nativos del elemento <audio>
+            dom.audio.addEventListener('timeupdate', () => {
+                if (!dom.audio.duration) return;
+                const percent = (dom.audio.currentTime / dom.audio.duration) * 100;
+                dom.progressBar.value = percent;
+                updateSliderFill(dom.progressBar, percent);
+                dom.currentTime.textContent = formatTime(dom.audio.currentTime);
+            });
+
+            dom.audio.addEventListener('loadedmetadata', () => {
+                dom.totalDuration.textContent = formatTime(dom.audio.duration);
+            });
+
+            dom.audio.addEventListener('ended', () => {
+                playNext(true);
+            });
+
+            // Adelantar/retroceder con la barra de progreso
+            dom.progressBar.addEventListener('input', (e) => {
+                const percent = parseFloat(e.target.value);
+                updateSliderFill(dom.progressBar, percent);
+                if (dom.audio.duration) {
+                    dom.audio.currentTime = (percent / 100) * dom.audio.duration;
+                    dom.currentTime.textContent = formatTime(dom.audio.currentTime);
+                }
+            });
+
+            // Control de Volumen y Silencio
+            dom.volumeSlider.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                state.volume = val;
+                state.isMuted = val === 0;
+                dom.audio.volume = val;
+                dom.audio.muted = state.isMuted;
+                updateSliderFill(dom.volumeSlider, val * 100);
+                updateVolumeIcon();
+            });
+
+            dom.btnMute.addEventListener('click', () => {
+                state.isMuted = !state.isMuted;
+                dom.audio.muted = state.isMuted;
+                if (state.isMuted) {
+                    updateSliderFill(dom.volumeSlider, 0);
+                    dom.volumeSlider.value = 0;
+                } else {
+                    const restoreVol = state.volume > 0 ? state.volume : 0.5;
+                    state.volume = restoreVol;
+                    dom.audio.volume = restoreVol;
+                    dom.volumeSlider.value = restoreVol;
+                    updateSliderFill(dom.volumeSlider, restoreVol * 100);
+                }
+                updateVolumeIcon();
+            });
+
+            // Buscador de Playlist
+            dom.searchInput.addEventListener('input', (e) => {
+                state.searchQuery = e.target.value;
+                dom.btnClearSearch.classList.toggle('hidden', state.searchQuery === '');
+                renderPlaylist();
+            });
+
+            dom.btnClearSearch.addEventListener('click', () => {
+                state.searchQuery = '';
+                dom.searchInput.value = '';
+                dom.btnClearSearch.classList.add('hidden');
+                renderPlaylist();
+            });
+
+            dom.btnClearAll.addEventListener('click', clearAllTracks);
+
+            // Soporte Drag & Drop en toda la ventana
+            let dragCounter = 0;
+            window.addEventListener('dragenter', (e) => {
+                e.preventDefault();
+                dragCounter++;
+                dom.dropOverlay.classList.remove('hidden');
+                dom.dropOverlay.classList.add('flex');
+            });
+
+            window.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                dragCounter--;
+                if (dragCounter <= 0) {
+                    dragCounter = 0;
+                    dom.dropOverlay.classList.add('hidden');
+                    dom.dropOverlay.classList.remove('flex');
+                }
+            });
+
+            window.addEventListener('dragover', (e) => {
+                e.preventDefault();
+            });
+
+            window.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dragCounter = 0;
+                dom.dropOverlay.classList.add('hidden');
+                dom.dropOverlay.classList.remove('flex');
+
+                if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+                    handleFilesUpload(e.dataTransfer.files);
+                }
+            });
+
+            // Atajos de teclado (Espacio = Play/Pausa, Flechas = Adelantar/Retroceder)
+            window.addEventListener('keydown', (e) => {
+                if (document.activeElement === dom.searchInput) return;
+
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    togglePlayPause();
+                } else if (e.code === 'ArrowRight') {
+                    if (dom.audio.duration) dom.audio.currentTime = Math.min(dom.audio.duration, dom.audio.currentTime + 5);
+                } else if (e.code === 'ArrowLeft') {
+                    if (dom.audio.duration) dom.audio.currentTime = Math.max(0, dom.audio.currentTime - 5);
+                }
+            });
+
+            // Redimensionar canvas responsivo
+            window.addEventListener('resize', resizeCanvas);
+        }
+
+        function updateVolumeIcon() {
+            let iconName = 'volume-2';
+            if (state.isMuted || state.volume === 0) {
+                iconName = 'volume-x';
+            } else if (state.volume < 0.5) {
+                iconName = 'volume-1';
+            }
+            dom.btnMute.innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5"></i>`;
+            lucide.createIcons();
+        }
+
+        // ----------------------------------------------------------------------------
+        // 9. INICIALIZACIÓN DE LA APLICACIÓN
+        // ----------------------------------------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            // Configurar volumen inicial
+            dom.audio.volume = state.volume;
+            updateSliderFill(dom.volumeSlider, state.volume * 100);
+            updateSliderFill(dom.progressBar, 0);
+
+            // Generar las 3 pistas demo en memoria
+            generateDemoTracks();
+
+            // Cargar la primera pista demo (lista para reproducir)
+            loadTrack(0, false);
+
+            // Configurar eventos y visualizador
+            setupEventListeners();
+            resizeCanvas();
+            renderVisualizer();
+        });
+    </script>
+</body>
+</html>
