@@ -2,30 +2,32 @@
 <html lang="es" class="dark">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SonicWave - Reproductor MP3 Moderno</title>
-    <!-- Tailwind CSS para estilos modernos y responsivos -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#121212">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>SonicWave - Reproductor MP3 Móvil</title>
+    <!-- Tailwind CSS para diseño responsivo -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Fuente Inter de Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Lucide Icons para iconografía limpia -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Librería gratuita jsmediatags para leer carátulas y metadatos ID3 de los MP3 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
+                        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
                     },
                     colors: {
                         spotify: {
                             base: '#121212',
                             elevated: '#181818',
+                            card: '#202020',
                             highlight: '#282828',
                             accent: '#1DB954',
                             accentHover: '#1ed760',
-                            textSubtle: '#b3b3b3'
+                            subtext: '#b3b3b3'
                         }
                     }
                 }
@@ -33,295 +35,549 @@
         }
     </script>
     <style>
-        /* Estilos personalizados para barras de desplazamiento y controles deslizantes */
-        body {
-            background-color: #09090b;
+        /* Estilos base optimizados para WebView Android y pantallas táctiles */
+        html, body {
+            background-color: #121212;
             color: #ffffff;
             user-select: none;
             -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
         }
 
-        /* Personalización de Scrollbar */
+        /* Scrollbar discreto */
         ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
+            width: 5px;
+            height: 5px;
         }
         ::-webkit-scrollbar-track {
             background: transparent;
         }
         ::-webkit-scrollbar-thumb {
-            background: #27272a;
+            background: #2e2e2e;
             border-radius: 9999px;
         }
         ::-webkit-scrollbar-thumb:hover {
-            background: #3f3f46;
+            background: #444444;
         }
 
-        /* Estilo personalizado para inputs tipo range (barra de progreso y volumen) */
-        input[type="range"] {
+        /* Controles deslizantes horizontales (Progreso y Volumen) */
+        input[type="range"].horizontal-slider {
             -webkit-appearance: none;
             appearance: none;
             background: transparent;
             cursor: pointer;
+            height: 24px;
         }
-
-        input[type="range"]::-webkit-slider-runnable-track {
+        input[type="range"].horizontal-slider::-webkit-slider-runnable-track {
             height: 5px;
             border-radius: 999px;
         }
-
-        input[type="range"]::-webkit-slider-thumb {
+        input[type="range"].horizontal-slider::-webkit-slider-thumb {
             -webkit-appearance: none;
             appearance: none;
-            height: 14px;
-            width: 14px;
+            height: 15px;
+            width: 15px;
             border-radius: 50%;
             background: #ffffff;
-            margin-top: -4.5px;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+            margin-top: -5px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
             transition: transform 0.15s ease, background-color 0.15s ease;
         }
-
-        input[type="range"]:hover::-webkit-slider-thumb {
-            transform: scale(1.2);
-            background: #10b981;
+        input[type="range"].horizontal-slider:active::-webkit-slider-thumb,
+        input[type="range"].horizontal-slider:hover::-webkit-slider-thumb {
+            transform: scale(1.25);
+            background: #1DB954;
         }
 
-        /* Animación de ecualizador en la lista de canciones */
+        /* Controles deslizantes del Ecualizador */
+        input[type="range"].eq-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #282828;
+            border-radius: 999px;
+            height: 6px;
+            cursor: pointer;
+        }
+        input[type="range"].eq-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #1DB954;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Animación de barras de ecualizador en la pista activa */
         @keyframes eq-bounce {
             0%, 100% { height: 4px; }
-            50% { height: 14px; }
+            50% { height: 15px; }
         }
         .eq-bar {
             width: 3px;
-            background-color: #10b981;
+            background-color: #1DB954;
             border-radius: 2px;
-            animation: eq-bounce 0.8s ease-in-out infinite;
+            animation: eq-bounce 0.75s ease-in-out infinite;
         }
         .eq-bar:nth-child(2) { animation-delay: 0.2s; }
         .eq-bar:nth-child(3) { animation-delay: 0.4s; }
 
-        /* Efecto de brillo sutil detrás de la carátula */
-        .album-glow {
-            box-shadow: 0 20px 50px -12px rgba(16, 185, 129, 0.25);
+        /* Giro suave del disco cuando no hay carátula */
+        @keyframes slow-spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .spin-disc {
+            animation: slow-spin 14s linear infinite;
+        }
+
+        /* Sombra ambiental de carátula */
+        .cover-shadow {
+            box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.75), 0 0 30px -8px rgba(29, 185, 84, 0.25);
         }
     </style>
 </head>
-<body class="min-h-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-x-hidden">
+<body class="min-h-screen flex flex-col bg-spotify-base text-white overflow-x-hidden font-sans">
 
-    <!-- Notificación Toast Flotante (Reemplaza a alert()) -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <!-- Contenedor de Notificaciones Toast -->
+    <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 sm:left-auto sm:right-4 sm:translate-x-0 z-50 flex flex-col gap-2 w-[92%] sm:w-auto max-w-sm pointer-events-none"></div>
 
-    <!-- Overlay para Arrastrar y Soltar (Drag & Drop) -->
-    <div id="drop-overlay" class="fixed inset-0 z-40 bg-zinc-950/90 backdrop-blur-md border-4 border-dashed border-emerald-500 rounded-2xl m-4 hidden flex-col items-center justify-center transition-all">
-        <div class="p-6 rounded-full bg-emerald-500/20 text-emerald-400 mb-4 animate-bounce">
-            <i data-lucide="upload-cloud" class="w-16 h-16"></i>
+    <!-- Overlay para Arrastrar y Soltar (Drag & Drop en PC) -->
+    <div id="drop-overlay" class="fixed inset-0 z-40 bg-spotify-base/95 backdrop-blur-md border-4 border-dashed border-spotify-accent rounded-2xl m-3 hidden flex-col items-center justify-center text-center p-6">
+        <div class="w-20 h-20 rounded-full bg-spotify-accent/20 text-spotify-accent flex items-center justify-center mb-4 animate-bounce">
+            <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
         </div>
-        <h2 class="text-2xl font-bold text-white mb-2">Suelta tus archivos de audio aquí</h2>
-        <p class="text-zinc-400 text-sm">Soporta formatos MP3, WAV, OGG y M4A</p>
+        <h2 class="text-xl sm:text-2xl font-bold text-white mb-1">Suelta tus archivos o carpetas aquí</h2>
+        <p class="text-spotify-subtext text-sm">Se guardarán en tu biblioteca sin conexión (MP3, M4A, WAV, OGG, FLAC)</p>
     </div>
 
-    <!-- Barra Superior / Header -->
-    <header class="w-full border-b border-zinc-800/80 bg-zinc-900/60 backdrop-blur-md sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-            <!-- Logo -->
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                    <i data-lucide="music" class="w-5 h-5 text-zinc-950 stroke-[2.5]"></i>
+    <!-- Barra Superior (Header) -->
+    <header class="w-full bg-spotify-elevated/95 border-b border-white/10 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <!-- Marca y Logo SVG Inline -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-spotify-accent flex items-center justify-center shadow-lg shadow-spotify-accent/20 shrink-0">
+                    <svg class="w-5 h-5 text-black" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+                    </svg>
                 </div>
-                <div>
-                    <h1 class="font-bold text-lg tracking-tight leading-none text-white">Sonic<span class="text-emerald-400">Wave</span></h1>
-                    <span class="text-[11px] text-zinc-400 font-medium">Reproductor Web Local</span>
+                <div class="min-w-0">
+                    <h1 class="font-bold text-base sm:text-lg tracking-tight leading-none text-white truncate">Sonic<span class="text-spotify-accent">Wave</span></h1>
+                    <span id="db-status-label" class="text-[11px] text-spotify-subtext block truncate mt-0.5">Biblioteca Offline Lista</span>
                 </div>
             </div>
 
-            <!-- Botón de Carga de Archivos -->
-            <div class="flex items-center gap-3">
-                <input type="file" id="file-input" accept="audio/*" multiple class="hidden">
-                <button id="btn-upload" class="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-zinc-950 font-semibold text-sm px-4 py-2.5 rounded-full transition-all shadow-lg shadow-emerald-500/20 cursor-pointer">
-                    <i data-lucide="folder-plus" class="w-4 h-4 stroke-[2.5]"></i>
-                    <span>Cargar MP3</span>
+            <!-- Botones de Acción Rápida (EQ, Sleep Timer, Importar) -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+                <!-- Botón Ecualizador -->
+                <button id="btn-open-eq" title="Ecualizador de 5 bandas" class="p-2.5 rounded-full bg-spotify-highlight hover:bg-white/15 text-zinc-200 active:scale-95 transition-all relative">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                    </svg>
+                    <span id="eq-active-dot" class="hidden w-2 h-2 rounded-full bg-spotify-accent absolute top-1.5 right-1.5"></span>
                 </button>
+
+                <!-- Botón Temporizador de Apagado (Sleep Timer) -->
+                <button id="btn-open-timer" title="Temporizador de apagado" class="p-2.5 rounded-full bg-spotify-highlight hover:bg-white/15 text-zinc-200 active:scale-95 transition-all relative">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span id="timer-badge" class="hidden absolute -top-1 -right-1 bg-spotify-accent text-black text-[9px] font-extrabold px-1.5 py-0.2 rounded-full">15m</span>
+                </button>
+
+                <!-- Inputs ocultos para importar archivos y carpetas -->
+                <input type="file" id="file-input" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" multiple class="hidden">
+                <input type="file" id="folder-input" webkitdirectory directory multiple class="hidden">
+
+                <!-- Botón Secundario: Importar Carpeta -->
+                <button id="btn-import-folder" title="Importar carpeta completa" class="hidden sm:flex items-center gap-1.5 bg-spotify-highlight hover:bg-white/15 active:scale-95 text-white font-medium text-xs px-3.5 py-2.5 rounded-full transition-all">
+                    <svg class="w-4 h-4 text-spotify-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                    </svg>
+                    <span>Carpeta</span>
+                </button>
+
+                <!-- Botón Principal: Importar música del celular -->
+                <button id="btn-import-files" class="flex items-center gap-1.5 bg-spotify-accent hover:bg-spotify-accentHover active:scale-95 text-black font-bold text-xs sm:text-sm px-3.5 sm:px-4 py-2.5 rounded-full transition-all shadow-lg shadow-spotify-accent/25">
+                    <svg class="w-4 h-4 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Importar música del celular</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Barra de progreso de importación masiva (Visible solo al importar) -->
+        <div id="import-progress-bar" class="hidden w-full bg-spotify-highlight px-4 py-2 border-t border-white/5">
+            <div class="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs">
+                <span id="import-progress-text" class="text-spotify-accent font-medium truncate">Analizando e importando canciones...</span>
+                <span id="import-progress-count" class="text-spotify-subtext tabular-nums shrink-0">0 / 0</span>
+            </div>
+            <div class="max-w-7xl mx-auto w-full h-1.5 bg-black/50 rounded-full overflow-hidden mt-1.5">
+                <div id="import-progress-fill" class="h-full bg-spotify-accent transition-all duration-200" style="width: 0%"></div>
             </div>
         </div>
     </header>
 
     <!-- Contenido Principal -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
-        <!-- Columna Izquierda: Reproductor Principal y Visualizador (7 columnas en escritorio) -->
-        <section class="lg:col-span-7 bg-zinc-900/70 border border-zinc-800/80 rounded-3xl p-5 sm:p-8 flex flex-col justify-between shadow-2xl backdrop-blur-sm">
-            
-            <!-- Información de Pista y Carátula -->
-            <div class="flex flex-col sm:flex-row items-center gap-6 mb-6">
-                <!-- Arte de Álbum Dinámico -->
-                <div id="album-art" class="w-36 h-36 sm:w-44 sm:h-44 rounded-2xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-zinc-700/50 flex items-center justify-center relative overflow-hidden shrink-0 album-glow transition-all duration-500">
-                    <div id="album-gradient" class="absolute inset-0 bg-gradient-to-tr from-emerald-600/30 via-teal-500/10 to-purple-600/30 opacity-80"></div>
-                    <i id="album-icon" data-lucide="disc-3" class="w-20 h-20 text-emerald-400/90 relative z-10 transition-transform duration-700"></i>
-                    <span id="demo-badge" class="absolute top-2.5 right-2.5 bg-zinc-950/80 backdrop-blur-md text-emerald-400 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-500/30 uppercase tracking-wider">Demo</span>
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Panel Izquierdo: Reproductor Activo y Visualizador (7 columnas en escritorio) -->
+        <section class="lg:col-span-7 bg-spotify-elevated border border-white/10 rounded-3xl p-4 sm:p-7 flex flex-col justify-between shadow-2xl">
+
+            <!-- Carátula e Información de la Pista -->
+            <div class="flex flex-col sm:flex-row items-center gap-5 sm:gap-6 mb-5">
+                <!-- Contenedor de Carátula (Imagen ID3 o Arte Generado) -->
+                <div id="album-art-wrapper" class="w-40 h-40 sm:w-44 sm:h-44 rounded-2xl bg-spotify-card border border-white/10 flex items-center justify-center relative overflow-hidden shrink-0 cover-shadow">
+                    <div id="album-gradient" class="absolute inset-0 bg-gradient-to-br from-emerald-600/40 via-teal-700/20 to-zinc-900"></div>
+                    <!-- Imagen real extraída de etiquetas ID3 -->
+                    <img id="album-cover-img" src="" alt="Carátula" class="hidden w-full h-full object-cover relative z-10">
+                    <!-- Icono de disco por defecto cuando no hay imagen -->
+                    <div id="album-default-icon" class="relative z-10 flex flex-col items-center justify-center text-spotify-accent">
+                        <svg id="disc-svg" class="w-20 h-20" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="10"/>
+                            <circle cx="12" cy="12" r="3"/>
+                            <path stroke-linecap="round" d="M12 2a10 10 0 0 1 7.07 2.93M12 22a10 10 0 0 1-7.07-2.93"/>
+                        </svg>
+                    </div>
+                    <!-- Etiqueta de origen (Guardada / Demo) -->
+                    <span id="track-origin-badge" class="absolute top-2.5 right-2.5 z-20 bg-black/75 backdrop-blur-md text-spotify-accent text-[10px] font-bold px-2 py-0.5 rounded-full border border-spotify-accent/30 uppercase tracking-wider">
+                        Demo
+                    </span>
                 </div>
 
-                <!-- Detalles de la Canción -->
+                <!-- Metadatos de Canción -->
                 <div class="flex-1 text-center sm:text-left min-w-0 w-full">
-                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-800/90 text-zinc-300 text-xs font-medium mb-2">
-                        <span id="status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
-                        <span id="playback-status">En pausa</span>
+                    <div class="flex items-center justify-center sm:justify-start gap-2 mb-2">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-spotify-highlight text-xs font-medium text-zinc-300">
+                            <span id="status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+                            <span id="playback-status">En pausa</span>
+                        </span>
+                        <!-- Botón Favorito en el reproductor principal -->
+                        <button id="btn-current-fav" title="Agregar a Favoritas" class="p-1.5 rounded-full bg-spotify-highlight hover:bg-white/15 text-spotify-subtext transition-all active:scale-90">
+                            <svg id="icon-current-fav" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                            </svg>
+                        </button>
                     </div>
-                    <h2 id="track-title" class="text-2xl sm:text-3xl font-bold text-white truncate mb-1" title="Selecciona una pista">
-                        Cargando pistas demo...
+
+                    <h2 id="track-title" class="text-xl sm:text-2xl font-bold text-white truncate mb-1" title="Selecciona una pista">
+                        Cargando biblioteca...
                     </h2>
-                    <p id="track-artist" class="text-zinc-400 text-sm sm:text-base truncate mb-4">
-                        Sintetizador Web Audio API
+                    <p id="track-artist" class="text-spotify-subtext text-sm sm:text-base truncate mb-1">
+                        SonicWave Audio Engine
                     </p>
-                    
-                    <!-- Metadatos técnicos rápidos -->
-                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-zinc-500">
-                        <span id="track-format" class="bg-zinc-800/60 px-2.5 py-1 rounded-lg border border-zinc-700/40">WAV • 44.1 kHz</span>
-                        <span id="track-index-badge" class="bg-zinc-800/60 px-2.5 py-1 rounded-lg border border-zinc-700/40">Pista 1 de 3</span>
+                    <p id="track-album" class="text-zinc-500 text-xs truncate mb-3">
+                        Álbum desconocido
+                    </p>
+
+                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-[11px] text-spotify-subtext">
+                        <span id="track-format" class="bg-spotify-card px-2.5 py-1 rounded-lg border border-white/5">AUDIO</span>
+                        <span id="track-index-badge" class="bg-spotify-card px-2.5 py-1 rounded-lg border border-white/5">0 de 0</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Visualizador de Audio en Tiempo Real (Canvas) -->
-            <div class="w-full h-32 sm:h-40 bg-zinc-950/90 rounded-2xl border border-zinc-800/90 p-3 mb-6 relative overflow-hidden flex items-end">
+            <!-- Visualizador de Frecuencias en Tiempo Real (Canvas) -->
+            <div class="w-full h-28 sm:h-36 bg-black/60 rounded-2xl border border-white/5 p-2.5 mb-5 relative overflow-hidden flex items-end">
                 <canvas id="visualizer-canvas" class="w-full h-full block rounded-xl"></canvas>
-                <div id="visualizer-placeholder" class="absolute inset-0 flex items-center justify-center text-xs text-zinc-500 pointer-events-none">
-                    Presiona Play para activar el visualizador de frecuencias
+                <div id="visualizer-placeholder" class="absolute inset-0 flex items-center justify-center text-xs text-zinc-500 pointer-events-none px-4 text-center">
+                    Toca Play para activar el analizador de espectro en tiempo real
                 </div>
             </div>
 
             <!-- Barra de Progreso Interactiva -->
-            <div class="mb-6">
-                <div class="relative flex items-center group">
-                    <input type="range" id="progress-bar" min="0" max="100" value="0" step="0.1" class="w-full z-10">
-                </div>
-                <div class="flex justify-between text-xs font-medium text-zinc-400 mt-2 tabular-nums">
+            <div class="mb-5">
+                <input type="range" id="progress-bar" min="0" max="100" value="0" step="0.1" class="horizontal-slider w-full">
+                <div class="flex justify-between text-xs font-medium text-spotify-subtext mt-1 tabular-nums">
                     <span id="current-time">00:00</span>
                     <span id="total-duration">00:00</span>
                 </div>
             </div>
 
             <!-- Controles Principales de Reproducción -->
-            <div class="flex flex-col sm:flex-row items-center justify-between gap-6">
-                
-                <!-- Botones Centrales (Shuffle, Anterior, Play/Pausa, Siguiente, Repetir) -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-5">
+                <!-- Botonera Central -->
                 <div class="flex items-center justify-center gap-3 sm:gap-5 w-full sm:w-auto">
-                    <!-- Modo Aleatorio -->
-                    <button id="btn-shuffle" title="Modo Aleatorio" class="p-2.5 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-all relative">
-                        <i data-lucide="shuffle" class="w-5 h-5"></i>
-                        <span id="shuffle-dot" class="hidden w-1 h-1 bg-emerald-400 rounded-full absolute bottom-1 left-1/2 -translate-x-1/2"></span>
+                    <!-- Aleatorio (Shuffle) -->
+                    <button id="btn-shuffle" title="Modo Aleatorio" class="p-3 rounded-full text-spotify-subtext hover:text-white hover:bg-spotify-highlight active:scale-95 transition-all relative">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>
+                        </svg>
+                        <span id="shuffle-dot" class="hidden w-1.5 h-1.5 bg-spotify-accent rounded-full absolute bottom-1 left-1/2 -translate-x-1/2"></span>
                     </button>
 
                     <!-- Anterior -->
-                    <button id="btn-prev" title="Anterior" class="p-3 rounded-full text-zinc-200 hover:text-white hover:bg-zinc-800 active:scale-95 transition-all">
-                        <i data-lucide="skip-back" class="w-6 h-6 fill-current"></i>
+                    <button id="btn-prev" title="Anterior" class="p-3 rounded-full text-white hover:bg-spotify-highlight active:scale-95 transition-all">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+                        </svg>
                     </button>
 
                     <!-- Play / Pausa -->
-                    <button id="btn-play-pause" title="Reproducir / Pausar" class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-zinc-950 flex items-center justify-center shadow-xl shadow-emerald-500/25 transition-all">
-                        <i id="icon-play" data-lucide="play" class="w-7 h-7 fill-current ml-0.5"></i>
-                        <i id="icon-pause" data-lucide="pause" class="w-7 h-7 fill-current hidden"></i>
+                    <button id="btn-play-pause" title="Reproducir / Pausar" class="w-16 h-16 rounded-full bg-spotify-accent hover:bg-spotify-accentHover active:scale-95 text-black flex items-center justify-center shadow-xl shadow-spotify-accent/30 transition-all">
+                        <svg id="icon-play" class="w-8 h-8 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        <svg id="icon-pause" class="w-8 h-8 hidden" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                        </svg>
                     </button>
 
                     <!-- Siguiente -->
-                    <button id="btn-next" title="Siguiente" class="p-3 rounded-full text-zinc-200 hover:text-white hover:bg-zinc-800 active:scale-95 transition-all">
-                        <i data-lucide="skip-forward" class="w-6 h-6 fill-current"></i>
+                    <button id="btn-next" title="Siguiente" class="p-3 rounded-full text-white hover:bg-spotify-highlight active:scale-95 transition-all">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+                        </svg>
                     </button>
 
-                    <!-- Modo Repetir -->
-                    <button id="btn-repeat" title="Repetir: Desactivado" class="p-2.5 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-all relative">
-                        <i id="icon-repeat" data-lucide="repeat" class="w-5 h-5"></i>
-                        <span id="repeat-one-badge" class="hidden absolute top-1.5 right-1.5 text-[9px] font-extrabold bg-emerald-500 text-zinc-950 w-3.5 h-3.5 rounded-full flex items-center justify-center">1</span>
-                        <span id="repeat-dot" class="hidden w-1 h-1 bg-emerald-400 rounded-full absolute bottom-1 left-1/2 -translate-x-1/2"></span>
+                    <!-- Repetir (Lista / Una / Off) -->
+                    <button id="btn-repeat" title="Repetir: Desactivado" class="p-3 rounded-full text-spotify-subtext hover:text-white hover:bg-spotify-highlight active:scale-95 transition-all relative">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 1l4 4-4 4M3 11V9a4 4 0 014-4h14M7 23l-4-4 4-4m14-2v2a4 4 0 01-4 4H3"/>
+                        </svg>
+                        <span id="repeat-one-badge" class="hidden absolute top-1.5 right-1.5 text-[9px] font-extrabold bg-spotify-accent text-black w-3.5 h-3.5 rounded-full flex items-center justify-center">1</span>
+                        <span id="repeat-dot" class="hidden w-1.5 h-1.5 bg-spotify-accent rounded-full absolute bottom-1 left-1/2 -translate-x-1/2"></span>
                     </button>
                 </div>
 
                 <!-- Control de Volumen -->
-                <div class="flex items-center gap-3 w-full sm:w-40 bg-zinc-950/60 px-3.5 py-2 rounded-2xl border border-zinc-800/80">
-                    <button id="btn-mute" title="Silenciar" class="text-zinc-400 hover:text-white transition-colors">
-                        <i id="icon-volume" data-lucide="volume-2" class="w-5 h-5"></i>
+                <div class="flex items-center gap-2.5 w-full sm:w-40 bg-spotify-card px-3.5 py-2 rounded-2xl border border-white/5">
+                    <button id="btn-mute" title="Silenciar" class="text-spotify-subtext hover:text-white transition-colors p-1">
+                        <svg id="icon-vol-high" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                        </svg>
+                        <svg id="icon-vol-mute" class="w-5 h-5 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+                        </svg>
                     </button>
-                    <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.8" class="w-full">
+                    <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.85" class="horizontal-slider w-full">
                 </div>
-
             </div>
         </section>
 
-        <!-- Columna Derecha: Lista de Reproducción / Playlist (5 columnas en escritorio) -->
-        <section class="lg:col-span-5 bg-zinc-900/70 border border-zinc-800/80 rounded-3xl p-5 sm:p-6 flex flex-col h-[520px] sm:h-[560px] shadow-2xl backdrop-blur-sm">
-            
-            <!-- Encabezado de Playlist y Buscador -->
-            <div class="mb-4">
-                <div class="flex items-center justify-between mb-3">
+        <!-- Panel Derecho: Biblioteca y Lista de Reproducción (5 columnas en escritorio) -->
+        <section class="lg:col-span-5 bg-spotify-elevated border border-white/10 rounded-3xl p-4 sm:p-6 flex flex-col h-[540px] sm:h-[580px] shadow-2xl">
+
+            <!-- Encabezado y Pestañas de Filtro -->
+            <div class="mb-3">
+                <div class="flex items-center justify-between gap-2 mb-3">
                     <div class="flex items-center gap-2">
-                        <i data-lucide="list-music" class="w-5 h-5 text-emerald-400"></i>
-                        <h3 class="font-bold text-lg text-white">Lista de Reproducción</h3>
+                        <svg class="w-5 h-5 text-spotify-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h10M4 18h6"/>
+                        </svg>
+                        <h3 class="font-bold text-base sm:text-lg text-white">Tu Biblioteca</h3>
                     </div>
-                    <span id="playlist-count" class="text-xs font-semibold bg-zinc-800 text-zinc-300 px-2.5 py-1 rounded-full">
-                        3 pistas
+                    <span id="playlist-count" class="text-xs font-semibold bg-spotify-highlight text-zinc-300 px-2.5 py-1 rounded-full">
+                        0 pistas
                     </span>
                 </div>
 
-                <!-- Barra de Búsqueda -->
+                <!-- Pestañas: Todas | Favoritas | Demos -->
+                <div class="grid grid-cols-3 gap-1.5 bg-spotify-base p-1 rounded-xl border border-white/5 mb-3">
+                    <button data-tab="all" class="tab-btn py-1.5 text-xs font-semibold rounded-lg bg-spotify-highlight text-white transition-all">
+                        Todas (<span id="count-all">0</span>)
+                    </button>
+                    <button data-tab="favorites" class="tab-btn py-1.5 text-xs font-semibold rounded-lg text-spotify-subtext hover:text-white transition-all">
+                        Favoritas (<span id="count-fav">0</span>)
+                    </button>
+                    <button data-tab="demos" class="tab-btn py-1.5 text-xs font-semibold rounded-lg text-spotify-subtext hover:text-white transition-all">
+                        Demos (<span id="count-demo">3</span>)
+                    </button>
+                </div>
+
+                <!-- Barra de Búsqueda en Tiempo Real -->
                 <div class="relative">
-                    <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                    <input type="text" id="search-input" placeholder="Buscar canción en la lista..." class="w-full bg-zinc-950/80 border border-zinc-800 focus:border-emerald-500/60 focus:outline-none rounded-xl pl-10 pr-8 py-2.5 text-sm text-white placeholder-zinc-500 transition-colors">
-                    <button id="btn-clear-search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white">
-                        <i data-lucide="x" class="w-4 h-4"></i>
+                    <svg class="w-4 h-4 text-spotify-subtext absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                    <input type="text" id="search-input" placeholder="Buscar canción, artista o álbum..." class="w-full bg-spotify-base border border-white/10 focus:border-spotify-accent focus:outline-none rounded-xl pl-10 pr-8 py-2.5 text-sm text-white placeholder-zinc-500 transition-colors">
+                    <button id="btn-clear-search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-spotify-subtext hover:text-white p-1">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
                     </button>
                 </div>
             </div>
 
-            <!-- Contenedor Desplazable de Canciones -->
+            <!-- Lista Desplazable de Canciones -->
             <div id="playlist-container" class="flex-1 overflow-y-auto space-y-1.5 pr-1">
-                <!-- Las pistas se renderizan dinámicamente aquí -->
+                <!-- Pistas renderizadas dinámicamente -->
             </div>
 
-            <!-- Pie de Playlist: Zona rápida de Drag & Drop -->
-            <div id="drop-zone-mini" class="mt-4 pt-3 border-t border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
-                <span class="flex items-center gap-1.5">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-400"></i>
-                    Arrastra archivos MP3 aquí
-                </span>
-                <button id="btn-clear-all" class="text-zinc-500 hover:text-rose-400 transition-colors font-medium">
-                    Limpiar lista
+            <!-- Pie de Biblioteca: Botón rápido para importar o vaciar guardadas -->
+            <div class="mt-3 pt-3 border-t border-white/10 flex items-center justify-between gap-2 text-xs">
+                <button id="btn-import-folder-mobile" class="sm:hidden flex items-center gap-1.5 text-spotify-accent font-medium py-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+                    </svg>
+                    <span>Importar carpeta</span>
+                </button>
+                <span class="hidden sm:inline text-spotify-subtext">Guardado automático en tu dispositivo</span>
+                <button id="btn-clear-saved" class="text-zinc-400 hover:text-rose-400 transition-colors font-medium py-1 ml-auto">
+                    Vaciar importadas
                 </button>
             </div>
-
         </section>
 
     </main>
 
-    <!-- Elemento de Audio HTML5 Nativo (Oculto) -->
+    <!-- ======================================================================== -->
+    <!-- MODAL DE ECUALIZADOR DE 5 BANDAS + BASS BOOST                            -->
+    <!-- ======================================================================== -->
+    <div id="eq-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-spotify-elevated border border-white/15 w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-spotify-accent"></span>
+                    <h3 class="font-bold text-lg text-white">Ecualizador de Audio</h3>
+                </div>
+                <button id="btn-close-eq" class="p-2 rounded-full bg-spotify-highlight text-zinc-300 hover:text-white">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Interruptor Bass Boost -->
+            <div class="flex items-center justify-between bg-spotify-card p-3.5 rounded-2xl border border-white/5 mb-4">
+                <div>
+                    <p class="text-sm font-bold text-white">Refuerzo de Bajos (Bass Boost)</p>
+                    <p class="text-xs text-spotify-subtext">Potencia las frecuencias graves (+6 dB)</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="toggle-bass-boost" class="sr-only peer">
+                    <div class="w-11 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-spotify-accent"></div>
+                </label>
+            </div>
+
+            <!-- Presets de Ecualización -->
+            <div class="mb-5">
+                <p class="text-xs font-semibold text-spotify-subtext uppercase tracking-wider mb-2">Perfiles de sonido</p>
+                <div class="grid grid-cols-3 gap-2">
+                    <button data-preset="normal" class="eq-preset-btn py-2 px-2 rounded-xl text-xs font-semibold bg-spotify-accent text-black transition-all">Normal</button>
+                    <button data-preset="bass" class="eq-preset-btn py-2 px-2 rounded-xl text-xs font-semibold bg-spotify-highlight text-zinc-200 hover:bg-white/15 transition-all">Bajos Extra</button>
+                    <button data-preset="pop" class="eq-preset-btn py-2 px-2 rounded-xl text-xs font-semibold bg-spotify-highlight text-zinc-200 hover:bg-white/15 transition-all">Pop</button>
+                    <button data-preset="rock" class="eq-preset-btn py-2 px-2 rounded-xl text-xs font-semibold bg-spotify-highlight text-zinc-200 hover:bg-white/15 transition-all">Rock</button>
+                    <button data-preset="electronic" class="eq-preset-btn py-2 px-2 rounded-xl text-xs font-semibold bg-spotify-highlight text-zinc-200 hover:bg-white/15 transition-all">Electrónica</button>
+                    <button data-preset="vocal" class="eq-preset-btn py-2 px-2 rounded-xl text-xs font-semibold bg-spotify-highlight text-zinc-200 hover:bg-white/15 transition-all">Vocal</button>
+                </div>
+            </div>
+
+            <!-- 5 Bandas de Frecuencia -->
+            <div class="space-y-3.5 bg-spotify-base p-4 rounded-2xl border border-white/5">
+                <div class="flex items-center gap-3">
+                    <span class="text-xs font-mono text-spotify-subtext w-12">60 Hz</span>
+                    <input type="range" data-band="0" min="-12" max="12" step="1" value="0" class="eq-slider flex-1">
+                    <span id="eq-val-0" class="text-xs font-mono text-white w-10 text-right">0 dB</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs font-mono text-spotify-subtext w-12">230 Hz</span>
+                    <input type="range" data-band="1" min="-12" max="12" step="1" value="0" class="eq-slider flex-1">
+                    <span id="eq-val-1" class="text-xs font-mono text-white w-10 text-right">0 dB</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs font-mono text-spotify-subtext w-12">910 Hz</span>
+                    <input type="range" data-band="2" min="-12" max="12" step="1" value="0" class="eq-slider flex-1">
+                    <span id="eq-val-2" class="text-xs font-mono text-white w-10 text-right">0 dB</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs font-mono text-spotify-subtext w-12">3.6 kHz</span>
+                    <input type="range" data-band="3" min="-12" max="12" step="1" value="0" class="eq-slider flex-1">
+                    <span id="eq-val-3" class="text-xs font-mono text-white w-10 text-right">0 dB</span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs font-mono text-spotify-subtext w-12">14 kHz</span>
+                    <input type="range" data-band="4" min="-12" max="12" step="1" value="0" class="eq-slider flex-1">
+                    <span id="eq-val-4" class="text-xs font-mono text-white w-10 text-right">0 dB</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================== -->
+    <!-- MODAL DE TEMPORIZADOR DE APAGADO (SLEEP TIMER)                           -->
+    <!-- ======================================================================== -->
+    <div id="timer-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-spotify-elevated border border-white/15 w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-bold text-lg text-white">Temporizador de Apagado</h3>
+                <button id="btn-close-timer" class="p-2 rounded-full bg-spotify-highlight text-zinc-300 hover:text-white">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <p class="text-xs text-spotify-subtext mb-4">La música se detendrá automáticamente al terminar el tiempo elegido.</p>
+
+            <div id="timer-status-box" class="hidden bg-spotify-accent/15 border border-spotify-accent/30 rounded-2xl p-3 mb-4 flex items-center justify-between">
+                <span class="text-xs text-spotify-accent font-semibold">Apagado en: <strong id="timer-countdown" class="font-mono text-sm">00:00</strong></span>
+                <button id="btn-cancel-timer" class="text-xs bg-rose-500/20 text-rose-300 px-2.5 py-1 rounded-lg font-semibold">Cancelar</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <button data-minutes="15" class="timer-option-btn py-3 rounded-2xl bg-spotify-highlight hover:bg-spotify-accent hover:text-black font-bold text-sm transition-all">15 minutos</button>
+                <button data-minutes="30" class="timer-option-btn py-3 rounded-2xl bg-spotify-highlight hover:bg-spotify-accent hover:text-black font-bold text-sm transition-all">30 minutos</button>
+                <button data-minutes="45" class="timer-option-btn py-3 rounded-2xl bg-spotify-highlight hover:bg-spotify-accent hover:text-black font-bold text-sm transition-all">45 minutos</button>
+                <button data-minutes="60" class="timer-option-btn py-3 rounded-2xl bg-spotify-highlight hover:bg-spotify-accent hover:text-black font-bold text-sm transition-all">60 minutos</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación Personalizado (Reemplaza a confirm()) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-spotify-elevated border border-white/15 w-full max-w-sm rounded-3xl p-6 shadow-2xl text-center">
+            <h4 id="confirm-title" class="text-lg font-bold text-white mb-2">¿Vaciar biblioteca?</h4>
+            <p id="confirm-message" class="text-xs text-spotify-subtext mb-5">Se eliminarán todas las canciones guardadas en la memoria de la app.</p>
+            <div class="flex items-center gap-3">
+                <button id="btn-confirm-cancel" class="flex-1 py-2.5 rounded-xl bg-spotify-highlight text-white font-semibold text-sm">Cancelar</button>
+                <button id="btn-confirm-accept" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm">Eliminar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reproductor HTML5 Nativo -->
     <audio id="audio-player" preload="metadata"></audio>
 
     <script>
         /**
          * ============================================================================
-         * SONICWAVE - REPRODUCTOR DE MÚSICA MP3 WEB
-         * Arquitectura modular en JavaScript puro con Web Audio API
+         * SONICWAVE MÓVIL - REPRODUCTOR MP3 OFFLINE PARA ANDROID WEBVIEW Y WEB
+         * Características:
+         * - Almacenamiento persistente de archivos MP3 en IndexedDB (SonicWaveDB)
+         * - Extracción de carátulas y metadatos ID3 reales (jsmediatags + fallback)
+         * - Controles nativos en pantalla de bloqueo (Media Session API)
+         * - Ecualizador de 5 bandas + Bass Boost + Visualizador Canvas (Web Audio API)
+         * - Favoritas, filtros, búsqueda en tiempo real y Sleep Timer
          * ============================================================================
          */
-
-        // Inicializar iconos de Lucide
-        lucide.createIcons();
 
         // ----------------------------------------------------------------------------
         // 1. ESTADO GLOBAL DE LA APLICACIÓN
         // ----------------------------------------------------------------------------
         const state = {
-            playlist: [],           // Array de objetos: { id, title, artist, duration, url, isDemo, format, color }
-            currentIndex: 0,        // Índice de la canción actual en playlist
-            isPlaying: false,       // Estado de reproducción
-            isShuffle: false,       // Modo aleatorio activo/inactivo
-            repeatMode: 'none',     // 'none' | 'all' | 'one'
-            volume: 0.8,            // Volumen (0.0 a 1.0)
-            isMuted: false,         // Silencio
-            searchQuery: '',        // Texto del filtro de búsqueda
-            audioCtx: null,         // Instancia de AudioContext (Web Audio API)
-            analyser: null,         // Nodo AnalyserNode para el visualizador
-            sourceNode: null,       // MediaElementAudioSourceNode conectado al <audio>
-            animationId: null       // ID del requestAnimationFrame del visualizador
+            tracks: [],              // Todas las pistas (guardadas en IndexedDB + demos)
+            currentTrackId: null,    // ID único de la canción activa
+            activeTab: 'all',        // 'all' | 'favorites' | 'demos'
+            searchQuery: '',         // Texto de búsqueda
+            isPlaying: false,        // Reproduciendo o en pausa
+            isShuffle: false,        // Modo aleatorio
+            repeatMode: 'none',      // 'none' | 'all' | 'one'
+            volume: 0.85,            // Volumen (0 a 1)
+            isMuted: false,          // Silencio
+            db: null,                // Instancia de IndexedDB
+            // Web Audio API (Ecualizador y Visualizador)
+            audioCtx: null,
+            sourceNode: null,
+            eqFilters: [],           // 5 filtros BiquadFilterNode
+            bassBoostFilter: null,   // Filtro LowShelf para Bass Boost
+            analyser: null,
+            eqGains: [0, 0, 0, 0, 0],
+            bassBoostEnabled: false,
+            // Sleep Timer
+            sleepTimerInterval: null,
+            sleepSecondsRemaining: 0
         };
 
         // ----------------------------------------------------------------------------
@@ -330,26 +586,38 @@
         const dom = {
             audio: document.getElementById('audio-player'),
             fileInput: document.getElementById('file-input'),
-            btnUpload: document.getElementById('btn-upload'),
+            folderInput: document.getElementById('folder-input'),
+            btnImportFiles: document.getElementById('btn-import-files'),
+            btnImportFolder: document.getElementById('btn-import-folder'),
+            btnImportFolderMobile: document.getElementById('btn-import-folder-mobile'),
+            dbStatusLabel: document.getElementById('db-status-label'),
             dropOverlay: document.getElementById('drop-overlay'),
-            
-            // Info de pista
-            trackTitle: document.getElementById('track-title'),
-            trackArtist: document.getElementById('track-artist'),
-            trackFormat: document.getElementById('track-format'),
-            trackIndexBadge: document.getElementById('track-index-badge'),
-            demoBadge: document.getElementById('demo-badge'),
-            albumArt: document.getElementById('album-art'),
+
+            // Progreso de importación
+            importProgressBar: document.getElementById('import-progress-bar'),
+            importProgressText: document.getElementById('import-progress-text'),
+            importProgressCount: document.getElementById('import-progress-count'),
+            importProgressFill: document.getElementById('import-progress-fill'),
+
+            // Reproductor principal
+            albumCoverImg: document.getElementById('album-cover-img'),
+            albumDefaultIcon: document.getElementById('album-default-icon'),
+            discSvg: document.getElementById('disc-svg'),
             albumGradient: document.getElementById('album-gradient'),
-            albumIcon: document.getElementById('album-icon'),
+            trackOriginBadge: document.getElementById('track-origin-badge'),
             statusDot: document.getElementById('status-dot'),
             playbackStatus: document.getElementById('playback-status'),
+            btnCurrentFav: document.getElementById('btn-current-fav'),
+            iconCurrentFav: document.getElementById('icon-current-fav'),
+            trackTitle: document.getElementById('track-title'),
+            trackArtist: document.getElementById('track-artist'),
+            trackAlbum: document.getElementById('track-album'),
+            trackFormat: document.getElementById('track-format'),
+            trackIndexBadge: document.getElementById('track-index-badge'),
 
-            // Visualizador
+            // Visualizador y Progreso
             canvas: document.getElementById('visualizer-canvas'),
             visualizerPlaceholder: document.getElementById('visualizer-placeholder'),
-
-            // Progreso y tiempos
             progressBar: document.getElementById('progress-bar'),
             currentTime: document.getElementById('current-time'),
             totalDuration: document.getElementById('total-duration'),
@@ -366,151 +634,599 @@
             repeatOneBadge: document.getElementById('repeat-one-badge'),
             repeatDot: document.getElementById('repeat-dot'),
             btnMute: document.getElementById('btn-mute'),
-            iconVolume: document.getElementById('icon-volume'),
+            iconVolHigh: document.getElementById('icon-vol-high'),
+            iconVolMute: document.getElementById('icon-vol-mute'),
             volumeSlider: document.getElementById('volume-slider'),
 
-            // Playlist
+            // Biblioteca y Pestañas
             playlistContainer: document.getElementById('playlist-container'),
             playlistCount: document.getElementById('playlist-count'),
+            countAll: document.getElementById('count-all'),
+            countFav: document.getElementById('count-fav'),
+            countDemo: document.getElementById('count-demo'),
+            tabBtns: document.querySelectorAll('.tab-btn'),
             searchInput: document.getElementById('search-input'),
             btnClearSearch: document.getElementById('btn-clear-search'),
-            btnClearAll: document.getElementById('btn-clear-all'),
+            btnClearSaved: document.getElementById('btn-clear-saved'),
+
+            // Modales (EQ, Timer, Confirmación)
+            eqModal: document.getElementById('eq-modal'),
+            btnOpenEq: document.getElementById('btn-open-eq'),
+            btnCloseEq: document.getElementById('btn-close-eq'),
+            eqActiveDot: document.getElementById('eq-active-dot'),
+            toggleBassBoost: document.getElementById('toggle-bass-boost'),
+            eqSliders: document.querySelectorAll('.eq-slider'),
+            eqPresetBtns: document.querySelectorAll('.eq-preset-btn'),
+
+            timerModal: document.getElementById('timer-modal'),
+            btnOpenTimer: document.getElementById('btn-open-timer'),
+            btnCloseTimer: document.getElementById('btn-close-timer'),
+            timerBadge: document.getElementById('timer-badge'),
+            timerStatusBox: document.getElementById('timer-status-box'),
+            timerCountdown: document.getElementById('timer-countdown'),
+            btnCancelTimer: document.getElementById('btn-cancel-timer'),
+            timerOptionBtns: document.querySelectorAll('.timer-option-btn'),
+
+            confirmModal: document.getElementById('confirm-modal'),
+            btnConfirmCancel: document.getElementById('btn-confirm-cancel'),
+            btnConfirmAccept: document.getElementById('btn-confirm-accept'),
+
             toastContainer: document.getElementById('toast-container')
         };
 
         // ----------------------------------------------------------------------------
-        // 3. GENERADOR DE PISTAS DE DEMOSTRACIÓN (SÍNTESIS WAV EN MEMORIA)
+        // 3. BASE DE DATOS PERSISTENTE OFFLINE (INDEXEDDB)
         // ----------------------------------------------------------------------------
+        const DB_NAME = 'SonicWaveDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'songs';
+
         /**
-         * Genera archivos WAV reales en memoria mediante síntesis matemática para que
-         * el reproductor y el AnalyserNode funcionen sin internet ni enlaces rotos.
+         * Abre o crea la base de datos IndexedDB en el dispositivo
          */
-        function generateDemoTracks() {
-            const demos = [
-                {
-                    title: 'Amanecer Sintético (Demo)',
-                    artist: 'SonicWave Synth Engine',
-                    durationSec: 16,
-                    tempo: 110,
-                    notes: [261.63, 329.63, 392.00, 523.25, 392.00, 329.63], // Arpegio Do Mayor
-                    waveType: 'ambient',
-                    gradient: 'from-emerald-500/40 via-teal-500/20 to-cyan-600/40'
-                },
-                {
-                    title: 'Pulso Nocturno 808 (Demo)',
-                    artist: 'WebAudio Beatmaker',
-                    durationSec: 18,
-                    tempo: 124,
-                    notes: [110.00, 110.00, 130.81, 146.83, 164.81, 130.81], // Línea de bajo electrónica
-                    waveType: 'bass',
-                    gradient: 'from-purple-600/40 via-indigo-500/20 to-blue-600/40'
-                },
-                {
-                    title: 'Horizonte Lo-Fi (Demo)',
-                    artist: 'ChillDSP Studio',
-                    durationSec: 15,
-                    tempo: 85,
-                    notes: [220.00, 261.63, 329.63, 392.00, 440.00, 329.63], // Acordes suaves Am7
-                    waveType: 'lofi',
-                    gradient: 'from-amber-500/40 via-orange-500/20 to-rose-600/40'
+        function openDatabase() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    reject(new Error('IndexedDB no soportado en este navegador'));
+                    return;
                 }
-            ];
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
 
-            demos.forEach((demo, idx) => {
-                const wavBlob = synthesizeWavBlob(demo.durationSec, demo.notes, demo.tempo, demo.waveType);
-                const objectUrl = URL.createObjectURL(wavBlob);
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                        store.createIndex('fileKey', 'fileKey', { unique: false });
+                    }
+                };
 
-                state.playlist.push({
-                    id: `demo-${Date.now()}-${idx}`,
-                    title: demo.title,
-                    artist: demo.artist,
-                    duration: demo.durationSec,
-                    url: objectUrl,
-                    isDemo: true,
-                    format: 'WAV • Demo',
-                    gradient: demo.gradient
-                });
+                request.onsuccess = (event) => {
+                    state.db = event.target.result;
+                    resolve(state.db);
+                };
+
+                request.onerror = (event) => {
+                    reject(event.target.error);
+                };
             });
         }
 
         /**
-         * Codifica muestras PCM de audio en un Blob WAV estándar reproducible por <audio>
+         * Guarda una canción completa (incluyendo su archivo binario) en IndexedDB
          */
+        function saveSongToDB(songRecord) {
+            return new Promise((resolve, reject) => {
+                if (!state.db) {
+                    resolve(false);
+                    return;
+                }
+                const tx = state.db.transaction([STORE_NAME], 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.put(songRecord);
+
+                req.onsuccess = () => resolve(true);
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        /**
+         * Carga todas las canciones guardadas previamente en IndexedDB
+         */
+        function loadSongsFromDB() {
+            return new Promise((resolve) => {
+                if (!state.db) {
+                    resolve([]);
+                    return;
+                }
+                const tx = state.db.transaction([STORE_NAME], 'readonly');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.getAll();
+
+                req.onsuccess = () => {
+                    const records = req.result || [];
+                    // Convertir los ArrayBuffer/Blob almacenados en URLs reproducibles
+                    const hydratedTracks = records.map(rec => {
+                        const blob = rec.audioBlob instanceof Blob
+                            ? rec.audioBlob
+                            : new Blob([rec.audioBuffer], { type: rec.mimeType || 'audio/mpeg' });
+                        return {
+                            id: rec.id,
+                            fileKey: rec.fileKey,
+                            title: rec.title,
+                            artist: rec.artist,
+                            album: rec.album,
+                            duration: rec.duration,
+                            coverBase64: rec.coverBase64 || null,
+                            isFavorite: Boolean(rec.isFavorite),
+                            isDemo: false,
+                            format: rec.format || 'MP3',
+                            gradient: rec.gradient || getRandomGradient(rec.title),
+                            url: URL.createObjectURL(blob)
+                        };
+                    });
+                    resolve(hydratedTracks);
+                };
+
+                req.onerror = () => resolve([]);
+            });
+        }
+
+        /**
+         * Actualiza el estado de favorito de una canción guardada en IndexedDB
+         */
+        function updateFavoriteInDB(trackId, isFavorite) {
+            if (!state.db) return;
+            const tx = state.db.transaction([STORE_NAME], 'readwrite');
+            const store = tx.objectStore(STORE_NAME);
+            const getReq = store.get(trackId);
+            getReq.onsuccess = () => {
+                const data = getReq.result;
+                if (data) {
+                    data.isFavorite = isFavorite;
+                    store.put(data);
+                }
+            };
+        }
+
+        /**
+         * Elimina una pista específica de IndexedDB
+         */
+        function deleteSongFromDB(trackId) {
+            return new Promise((resolve) => {
+                if (!state.db) {
+                    resolve();
+                    return;
+                }
+                const tx = state.db.transaction([STORE_NAME], 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.delete(trackId);
+                req.onsuccess = () => resolve();
+                req.onerror = () => resolve();
+            });
+        }
+
+        /**
+         * Vacía todas las canciones importadas en IndexedDB
+         */
+        function clearAllSavedSongsDB() {
+            return new Promise((resolve) => {
+                if (!state.db) {
+                    resolve();
+                    return;
+                }
+                const tx = state.db.transaction([STORE_NAME], 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+                const req = store.clear();
+                req.onsuccess = () => resolve();
+                req.onerror = () => resolve();
+            });
+        }
+
+        // ----------------------------------------------------------------------------
+        // 4. IMPORTACIÓN DE MÚSICA DEL CELULAR + METADATOS ID3 + CARÁTULAS
+        // ----------------------------------------------------------------------------
+        /**
+         * Procesa un lote de archivos seleccionados desde el celular o carpeta
+         */
+        async function handleImportFiles(fileList) {
+            const rawFiles = Array.from(fileList || []);
+            const audioFiles = rawFiles.filter(file =>
+                (file.type && file.type.startsWith('audio/')) ||
+                /\.(mp3|m4a|wav|ogg|aac|flac|opus|wma)$/i.test(file.name)
+            );
+
+            if (audioFiles.length === 0) {
+                showToast('No se encontraron archivos de audio compatibles', 'error');
+                return;
+            }
+
+            // Construir conjunto de claves existentes para evitar duplicados (nombre + tamaño)
+            const existingKeys = new Set(state.tracks.filter(t => !t.isDemo).map(t => t.fileKey));
+
+            const uniqueFiles = audioFiles.filter(f => {
+                const key = `${f.name.toLowerCase()}::${f.size}`;
+                if (existingKeys.has(key)) return false;
+                existingKeys.add(key);
+                return true;
+            });
+
+            const duplicatesSkipped = audioFiles.length - uniqueFiles.length;
+
+            if (uniqueFiles.length === 0) {
+                showToast(`Todas las canciones (${duplicatesSkipped}) ya estaban en tu biblioteca`, 'info');
+                return;
+            }
+
+            // Mostrar barra de progreso
+            dom.importProgressBar.classList.remove('hidden');
+            let importedCount = 0;
+            let firstImportedTrackId = null;
+            const hadOnlyDemos = state.tracks.every(t => t.isDemo);
+
+            for (let i = 0; i < uniqueFiles.length; i++) {
+                const file = uniqueFiles[i];
+                const percent = Math.round(((i + 1) / uniqueFiles.length) * 100);
+                dom.importProgressText.textContent = `Importando: ${file.name}`;
+                dom.importProgressCount.textContent = `${i + 1} / ${uniqueFiles.length}`;
+                dom.importProgressFill.style.width = `${percent}%`;
+
+                try {
+                    const processed = await processSingleAudioFile(file);
+                    state.tracks.unshift(processed.trackObj); // Añadir al inicio de la biblioteca
+                    if (!firstImportedTrackId) firstImportedTrackId = processed.trackObj.id;
+
+                    // Guardar en IndexedDB para que sobreviva al cierre de la app/APK
+                    await saveSongToDB(processed.dbRecord);
+                    importedCount++;
+                } catch (err) {
+                    console.warn('No se pudo importar archivo:', file.name, err);
+                }
+            }
+
+            // Ocultar barra de progreso tras completar
+            setTimeout(() => {
+                dom.importProgressBar.classList.add('hidden');
+                dom.importProgressFill.style.width = '0%';
+            }, 600);
+
+            updateCountsUI();
+            renderPlaylist();
+
+            let msg = `${importedCount} ${importedCount === 1 ? 'canción guardada' : 'canciones guardadas'} en tu biblioteca`;
+            if (duplicatesSkipped > 0) {
+                msg += ` (${duplicatesSkipped} duplicadas omitidas)`;
+            }
+            showToast(msg, 'success');
+
+            // Si antes solo había pistas demo, cargar automáticamente la primera canción importada
+            if (hadOnlyDemos && firstImportedTrackId) {
+                state.activeTab = 'all';
+                updateTabsUI();
+                renderPlaylist();
+                playTrackById(firstImportedTrackId, false);
+            }
+        }
+
+        /**
+         * Extrae etiquetas ID3 (carátula, artista, álbum), duración y prepara el registro
+         */
+        async function processSingleAudioFile(file) {
+            const fileKey = `${file.name.toLowerCase()}::${file.size}`;
+            const id = `local-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+            const ext = (file.name.split('.').pop() || 'MP3').toUpperCase();
+            const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+
+            // 1. Parsear nombre de archivo como respaldo (ej: "Bad Bunny - Monaco.mp3")
+            const fallbackMeta = parseFilenameMetadata(file.name);
+
+            // 2. Intentar leer etiquetas ID3 reales con jsmediatags (si está disponible)
+            const id3Meta = await readID3TagsSafe(file);
+
+            const title = id3Meta.title || fallbackMeta.title;
+            const artist = id3Meta.artist || fallbackMeta.artist;
+            const album = id3Meta.album || 'Descargas del dispositivo';
+            const coverBase64 = id3Meta.coverBase64 || null;
+            const gradient = getRandomGradient(title + artist);
+
+            // 3. Crear URL temporal y extraer duración exacta en segundos
+            const objectUrl = URL.createObjectURL(file);
+            const duration = await getAudioDurationFromUrl(objectUrl);
+
+            // 4. Leer ArrayBuffer para almacenamiento seguro en IndexedDB de Android WebView
+            const arrayBuffer = await file.arrayBuffer();
+
+            const trackObj = {
+                id,
+                fileKey,
+                title,
+                artist,
+                album,
+                duration,
+                coverBase64,
+                isFavorite: false,
+                isDemo: false,
+                format: `${ext} • ${sizeMB} MB`,
+                gradient,
+                url: objectUrl
+            };
+
+            const dbRecord = {
+                id,
+                fileKey,
+                title,
+                artist,
+                album,
+                duration,
+                coverBase64,
+                isFavorite: false,
+                format: `${ext} • ${sizeMB} MB`,
+                gradient,
+                mimeType: file.type || 'audio/mpeg',
+                audioBuffer: arrayBuffer
+            };
+
+            return { trackObj, dbRecord };
+        }
+
+        /**
+         * Lee etiquetas ID3 y carátula incrustada de forma segura (no falla sin internet)
+         */
+        function readID3TagsSafe(file) {
+            return new Promise((resolve) => {
+                if (typeof window.jsmediatags === 'undefined') {
+                    resolve({});
+                    return;
+                }
+
+                // Timeout de seguridad de 1.5s por archivo para no frenar importaciones masivas
+                const timer = setTimeout(() => resolve({}), 1500);
+
+                try {
+                    window.jsmediatags.read(file, {
+                        onSuccess: (tag) => {
+                            clearTimeout(timer);
+                            const tags = tag.tags || {};
+                            let coverBase64 = null;
+
+                            if (tags.picture && tags.picture.data && tags.picture.format) {
+                                try {
+                                    const byteArray = new Uint8Array(tags.picture.data);
+                                    let binary = '';
+                                    const chunkSize = 8192;
+                                    for (let i = 0; i < byteArray.length; i += chunkSize) {
+                                        binary += String.fromCharCode.apply(null, byteArray.subarray(i, i + chunkSize));
+                                    }
+                                    coverBase64 = `data:${tags.picture.format};base64,${btoa(binary)}`;
+                                } catch (e) {
+                                    coverBase64 = null;
+                                }
+                            }
+
+                            resolve({
+                                title: tags.title ? String(tags.title).trim() : '',
+                                artist: tags.artist ? String(tags.artist).trim() : '',
+                                album: tags.album ? String(tags.album).trim() : '',
+                                coverBase64
+                            });
+                        },
+                        onError: () => {
+                            clearTimeout(timer);
+                            resolve({});
+                        }
+                    });
+                } catch (e) {
+                    clearTimeout(timer);
+                    resolve({});
+                }
+            });
+        }
+
+        /**
+         * Extrae artista y título limpiando patrones comunes de descargas móviles
+         */
+        function parseFilenameMetadata(filename) {
+            // Quitar extensión y textos típicos de descarga como (Official Audio), [MP3], etc.
+            let clean = filename
+                .replace(/\.[^/.]+$/, '')
+                .replace(/\(Official.*?\)|\[Official.*?\]|\(Audio.*?\)|\(Video.*?\)|\(Letra.*?\)|\(Lyrics.*?\)/gi, '')
+                .replace(/_/g, ' ')
+                .trim();
+
+            if (clean.includes(' - ')) {
+                const parts = clean.split(' - ');
+                const artist = parts[0].trim();
+                const title = parts.slice(1).join(' - ').trim();
+                if (artist && title) {
+                    return { artist, title };
+                }
+            }
+
+            return {
+                title: clean || filename,
+                artist: 'Artista desconocido'
+            };
+        }
+
+        /**
+         * Obtiene la duración en segundos de una URL de audio
+         */
+        function getAudioDurationFromUrl(url) {
+            return new Promise((resolve) => {
+                const tempAudio = new Audio();
+                tempAudio.preload = 'metadata';
+                const timeout = setTimeout(() => {
+                    tempAudio.src = '';
+                    resolve(0);
+                }, 2000);
+
+                tempAudio.onloadedmetadata = () => {
+                    clearTimeout(timeout);
+                    const dur = isFinite(tempAudio.duration) ? tempAudio.duration : 0;
+                    tempAudio.src = '';
+                    resolve(dur);
+                };
+
+                tempAudio.onerror = () => {
+                    clearTimeout(timeout);
+                    resolve(0);
+                };
+
+                tempAudio.src = url;
+            });
+        }
+
+        // ----------------------------------------------------------------------------
+        // 5. PISTAS DE DEMOSTRACIÓN SINTETIZADAS (FUNCIONAN SIN INTERNET)
+        // ----------------------------------------------------------------------------
+        function generateDemoTracks() {
+            const demos = [
+                {
+                    id: 'demo-track-1',
+                    title: 'Amanecer Sintético (Demo)',
+                    artist: 'SonicWave Synth Engine',
+                    album: 'Demostración Integrada',
+                    duration: 16,
+                    tempo: 112,
+                    notes: [261.63, 329.63, 392.00, 523.25, 392.00, 329.63],
+                    style: 'ambient',
+                    gradient: 'from-emerald-600/50 via-teal-700/30 to-zinc-900'
+                },
+                {
+                    id: 'demo-track-2',
+                    title: 'Pulso Nocturno 808 (Demo)',
+                    artist: 'WebAudio Beatmaker',
+                    album: 'Demostración Integrada',
+                    duration: 18,
+                    tempo: 124,
+                    notes: [110.00, 110.00, 130.81, 146.83, 164.81, 130.81],
+                    style: 'bass',
+                    gradient: 'from-purple-600/50 via-indigo-700/30 to-zinc-900'
+                },
+                {
+                    id: 'demo-track-3',
+                    title: 'Horizonte Lo-Fi (Demo)',
+                    artist: 'ChillDSP Studio',
+                    album: 'Demostración Integrada',
+                    duration: 15,
+                    tempo: 88,
+                    notes: [220.00, 261.63, 329.63, 392.00, 440.00, 329.63],
+                    style: 'lofi',
+                    gradient: 'from-amber-500/50 via-orange-700/30 to-zinc-900'
+                }
+            ];
+
+            return demos.map(demo => {
+                const wavBlob = synthesizeWavBlob(demo.duration, demo.notes, demo.tempo, demo.style);
+                return {
+                    id: demo.id,
+                    fileKey: demo.id,
+                    title: demo.title,
+                    artist: demo.artist,
+                    album: demo.album,
+                    duration: demo.duration,
+                    coverBase64: null,
+                    isFavorite: false,
+                    isDemo: true,
+                    format: 'WAV • Demo',
+                    gradient: demo.gradient,
+                    url: URL.createObjectURL(wavBlob)
+                };
+            });
+        }
+
         function synthesizeWavBlob(durationSec, frequencies, tempo, style) {
-            const sampleRate = 22050; // Suficiente para buena calidad y generación instantánea
+            const sampleRate = 22050;
             const numSamples = sampleRate * durationSec;
             const buffer = new ArrayBuffer(44 + numSamples * 2);
             const view = new DataView(buffer);
 
-            // Cabecera RIFF WAV
-            const writeString = (offset, str) => {
-                for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+            const writeStr = (off, s) => {
+                for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
             };
-            writeString(0, 'RIFF');
+            writeStr(0, 'RIFF');
             view.setUint32(4, 36 + numSamples * 2, true);
-            writeString(8, 'WAVE');
-            writeString(12, 'fmt ');
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
             view.setUint32(16, 16, true);
-            view.setUint16(20, 1, true); // PCM
-            view.setUint16(22, 1, true); // Mono
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
             view.setUint32(24, sampleRate, true);
             view.setUint32(28, sampleRate * 2, true);
             view.setUint16(32, 2, true);
-            view.setUint16(34, 16, true); // 16-bit
-            writeString(36, 'data');
+            view.setUint16(34, 16, true);
+            writeStr(36, 'data');
             view.setUint32(40, numSamples * 2, true);
 
-            const beatDuration = 60 / tempo;
-
+            const beatDur = 60 / tempo;
             for (let i = 0; i < numSamples; i++) {
                 const t = i / sampleRate;
-                const beatIndex = Math.floor(t / (beatDuration / 2));
-                const noteFreq = frequencies[beatIndex % frequencies.length];
-                const noteTime = t % (beatDuration / 2);
+                const beatIdx = Math.floor(t / (beatDur / 2));
+                const freq = frequencies[beatIdx % frequencies.length];
+                const noteT = t % (beatDur / 2);
+                const env = Math.exp(-noteT * (style === 'bass' ? 4.2 : 2.4));
 
-                // Envolvente ADSR suave para evitar clics
-                const envelope = Math.exp(-noteTime * (style === 'bass' ? 4.5 : 2.5));
-                
-                // Síntesis aditiva (fundamental + armónicos)
-                let sample = Math.sin(2 * Math.PI * noteFreq * t) * 0.45 * envelope;
-                sample += Math.sin(2 * Math.PI * (noteFreq * 1.5) * t) * 0.18 * envelope;
+                let sample = Math.sin(2 * Math.PI * freq * t) * 0.45 * env;
+                sample += Math.sin(2 * Math.PI * (freq * 1.5) * t) * 0.16 * env;
 
-                // Añadir pulso rítmico (bombo sintetizado cada tiempo)
-                const kickTime = t % beatDuration;
-                if (kickTime < 0.15) {
-                    const kickFreq = 120 * Math.exp(-kickTime * 22);
-                    sample += Math.sin(2 * Math.PI * kickFreq * kickTime) * 0.45 * Math.exp(-kickTime * 15);
+                const kickT = t % beatDur;
+                if (kickT < 0.15) {
+                    const kickF = 115 * Math.exp(-kickT * 20);
+                    sample += Math.sin(2 * Math.PI * kickF * kickT) * 0.45 * Math.exp(-kickT * 15);
                 }
 
-                // Fade in y Fade out global de 0.5s
-                if (t < 0.5) sample *= (t / 0.5);
-                if (t > durationSec - 0.5) sample *= ((durationSec - t) / 0.5);
+                if (t < 0.4) sample *= (t / 0.4);
+                if (t > durationSec - 0.4) sample *= ((durationSec - t) / 0.4);
 
-                // Limitar amplitud [-1, 1] y escribir PCM 16-bit
                 sample = Math.max(-1, Math.min(1, sample));
                 view.setInt16(44 + i * 2, sample * 32767, true);
             }
-
             return new Blob([buffer], { type: 'audio/wav' });
         }
 
         // ----------------------------------------------------------------------------
-        // 4. WEB AUDIO API Y VISUALIZADOR DE FRECUENCIAS
+        // 6. WEB AUDIO API: ECUALIZADOR DE 5 BANDAS + BASS BOOST + VISUALIZADOR
         // ----------------------------------------------------------------------------
-        /**
-         * Inicializa el contexto de audio tras una interacción del usuario (política de navegadores)
-         */
-        function initAudioContext() {
+        function initAudioGraph() {
             if (!state.audioCtx) {
                 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
                 state.audioCtx = new AudioContextClass();
+
+                state.sourceNode = state.audioCtx.createMediaElementSource(dom.audio);
+
+                // Filtro dedicado para Bass Boost (LowShelf a 90 Hz)
+                state.bassBoostFilter = state.audioCtx.createBiquadFilter();
+                state.bassBoostFilter.type = 'lowshelf';
+                state.bassBoostFilter.frequency.value = 90;
+                state.bassBoostFilter.gain.value = state.bassBoostEnabled ? 6 : 0;
+
+                // 5 Bandas de Ecualizador Paramétrico
+                const freqs = [60, 230, 910, 3600, 14000];
+                state.eqFilters = freqs.map((freq, idx) => {
+                    const filter = state.audioCtx.createBiquadFilter();
+                    filter.type = idx === 0 ? 'lowshelf' : (idx === freqs.length - 1 ? 'highshelf' : 'peaking');
+                    filter.frequency.value = freq;
+                    filter.Q.value = 1.0;
+                    filter.gain.value = state.eqGains[idx] || 0;
+                    return filter;
+                });
+
+                // Analizador de espectro para el Canvas
                 state.analyser = state.audioCtx.createAnalyser();
-                state.analyser.fftSize = 128; // 64 barras de frecuencia suaves
+                state.analyser.fftSize = 128;
                 state.analyser.smoothingTimeConstant = 0.82;
 
-                // Conectar el elemento <audio> al analizador y luego a los altavoces
-                state.sourceNode = state.audioCtx.createMediaElementSource(dom.audio);
-                state.sourceNode.connect(state.analyser);
+                // Conectar cadena en serie:
+                // <audio> -> BassBoost -> EQ[0..4] -> Analyser -> Altavoces
+                let currentNode = state.sourceNode;
+                currentNode.connect(state.bassBoostFilter);
+                currentNode = state.bassBoostFilter;
+
+                state.eqFilters.forEach(filter => {
+                    currentNode.connect(filter);
+                    currentNode = filter;
+                });
+
+                currentNode.connect(state.analyser);
                 state.analyser.connect(state.audioCtx.destination);
             }
 
@@ -519,33 +1235,69 @@
             }
         }
 
-        /**
-         * Ajusta la resolución interna del Canvas al tamaño real en pantalla (Retina/HiDPI)
-         */
+        function applyEqBandGain(bandIndex, gainDb) {
+            state.eqGains[bandIndex] = gainDb;
+            if (state.eqFilters[bandIndex]) {
+                state.eqFilters[bandIndex].gain.value = gainDb;
+            }
+            const label = document.getElementById(`eq-val-${bandIndex}`);
+            if (label) label.textContent = `${gainDb > 0 ? '+' : ''}${gainDb} dB`;
+            updateEqIndicator();
+        }
+
+        function applyEqPreset(presetName) {
+            const presets = {
+                normal:     [0, 0, 0, 0, 0],
+                bass:       [7, 4, 0, 1, 2],
+                pop:        [-1, 2, 4, 3, -1],
+                rock:       [5, 2, -1, 3, 5],
+                electronic: [6, 3, -2, 2, 5],
+                vocal:      [-2, 0, 4, 5, 1]
+            };
+
+            const gains = presets[presetName] || presets.normal;
+            gains.forEach((g, idx) => {
+                applyEqBandGain(idx, g);
+                const slider = document.querySelector(`.eq-slider[data-band="${idx}"]`);
+                if (slider) slider.value = g;
+            });
+
+            // Actualizar estilo visual de los botones de preset
+            dom.eqPresetBtns.forEach(btn => {
+                if (btn.dataset.preset === presetName) {
+                    btn.className = 'eq-preset-btn py-2 px-2 rounded-xl text-xs font-semibold bg-spotify-accent text-black transition-all';
+                } else {
+                    btn.className = 'eq-preset-btn py-2 px-2 rounded-xl text-xs font-semibold bg-spotify-highlight text-zinc-200 hover:bg-white/15 transition-all';
+                }
+            });
+        }
+
+        function updateEqIndicator() {
+            const isModified = state.bassBoostEnabled || state.eqGains.some(g => g !== 0);
+            dom.eqActiveDot.classList.toggle('hidden', !isModified);
+        }
+
         function resizeCanvas() {
             const rect = dom.canvas.parentElement.getBoundingClientRect();
             const dpr = window.devicePixelRatio || 1;
-            dom.canvas.width = (rect.width - 24) * dpr;
-            dom.canvas.height = (rect.height - 24) * dpr;
+            dom.canvas.width = Math.max(100, (rect.width - 20)) * dpr;
+            dom.canvas.height = Math.max(60, (rect.height - 20)) * dpr;
             const ctx = dom.canvas.getContext('2d');
             ctx.scale(dpr, dpr);
         }
 
-        /**
-         * Bucle de renderizado del visualizador de espectro en tiempo real
-         */
         function renderVisualizer() {
-            state.animationId = requestAnimationFrame(renderVisualizer);
+            requestAnimationFrame(renderVisualizer);
 
             const ctx = dom.canvas.getContext('2d');
-            const width = dom.canvas.width / (window.devicePixelRatio || 1);
-            const height = dom.canvas.height / (window.devicePixelRatio || 1);
+            const dpr = window.devicePixelRatio || 1;
+            const width = dom.canvas.width / dpr;
+            const height = dom.canvas.height / dpr;
 
             ctx.clearRect(0, 0, width, height);
 
             if (!state.analyser || !state.isPlaying) {
-                // Dibujar línea base sutil cuando está en pausa
-                ctx.fillStyle = 'rgba(16, 185, 129, 0.15)';
+                ctx.fillStyle = 'rgba(29, 185, 84, 0.18)';
                 ctx.fillRect(0, height - 3, width, 3);
                 return;
             }
@@ -554,28 +1306,22 @@
             const dataArray = new Uint8Array(bufferLength);
             state.analyser.getByteFrequencyData(dataArray);
 
-            // Solo usar el 75% inferior del espectro donde está la mayor energía musical
-            const usefulBins = Math.floor(bufferLength * 0.75);
-            const gap = 4;
-            const barWidth = Math.max(3, (width - (usefulBins - 1) * gap) / usefulBins);
+            const bins = Math.floor(bufferLength * 0.72);
+            const gap = 3;
+            const barWidth = Math.max(3, (width - (bins - 1) * gap) / bins);
 
-            for (let i = 0; i < usefulBins; i++) {
-                const value = dataArray[i];
-                const percent = value / 255;
-                const barHeight = Math.max(4, percent * (height - 8));
-
+            for (let i = 0; i < bins; i++) {
+                const percent = dataArray[i] / 255;
+                const barHeight = Math.max(4, percent * (height - 6));
                 const x = i * (barWidth + gap);
                 const y = height - barHeight;
 
-                // Gradiente vertical esmeralda a cian
-                const gradient = ctx.createLinearGradient(0, y, 0, height);
-                gradient.addColorStop(0, '#34d399'); // Emerald 400
-                gradient.addColorStop(0.5, '#10b981'); // Emerald 500
-                gradient.addColorStop(1, '#047857'); // Emerald 700
+                const grad = ctx.createLinearGradient(0, y, 0, height);
+                grad.addColorStop(0, '#4ade80');
+                grad.addColorStop(0.5, '#1DB954');
+                grad.addColorStop(1, '#065f46');
 
-                ctx.fillStyle = gradient;
-
-                // Dibujar barra con bordes superiores redondeados
+                ctx.fillStyle = grad;
                 ctx.beginPath();
                 if (ctx.roundRect) {
                     ctx.roundRect(x, y, barWidth, barHeight, [4, 4, 0, 0]);
@@ -587,42 +1333,106 @@
         }
 
         // ----------------------------------------------------------------------------
-        // 5. LÓGICA DE REPRODUCCIÓN Y CONTROLES
+        // 7. CONTROLES EN PANTALLA DE BLOQUEO Y AUDÍFONOS (MEDIA SESSION API)
         // ----------------------------------------------------------------------------
-        function loadTrack(index, autoPlay = false) {
-            if (state.playlist.length === 0) {
-                resetPlayerUI();
-                return;
+        function updateMediaSession(track) {
+            if (!('mediaSession' in navigator) || !track) return;
+
+            try {
+                // Generar carátula SVG en Data URL si el MP3 no tiene imagen ID3
+                const fallbackArt = `data:image/svg+xml;utf8,${encodeURIComponent(
+                    `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+                        <rect width="512" height="512" fill="#181818"/>
+                        <circle cx="256" cy="256" r="180" fill="#1DB954" fill-opacity="0.2"/>
+                        <circle cx="256" cy="256" r="110" fill="#1DB954"/>
+                        <path d="M240 190v105c-8-5-17-8-27-8-30 0-54 24-54 54s24 54 54 54 54-24 54-54V235h54v-45h-81z" fill="#121212"/>
+                    </svg>`
+                )}`;
+
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: track.title,
+                    artist: track.artist,
+                    album: track.album || 'SonicWave MP3',
+                    artwork: [
+                        { src: track.coverBase64 || fallbackArt, sizes: '512x512', type: track.coverBase64 ? 'image/jpeg' : 'image/svg+xml' }
+                    ]
+                });
+
+                navigator.mediaSession.setActionHandler('play', () => playAudio());
+                navigator.mediaSession.setActionHandler('pause', () => pauseAudio());
+                navigator.mediaSession.setActionHandler('previoustrack', () => playPrev());
+                navigator.mediaSession.setActionHandler('nexttrack', () => playNext(false));
+                navigator.mediaSession.setActionHandler('seekto', (details) => {
+                    if (details.seekTime != null && isFinite(dom.audio.duration)) {
+                        dom.audio.currentTime = details.seekTime;
+                    }
+                });
+            } catch (e) {
+                console.warn('MediaSession no disponible:', e);
             }
+        }
 
-            // Asegurar índice válido
-            if (index < 0) index = state.playlist.length - 1;
-            if (index >= state.playlist.length) index = 0;
+        // ----------------------------------------------------------------------------
+        // 8. LÓGICA DE REPRODUCCIÓN, COLA Y FAVORITOS
+        // ----------------------------------------------------------------------------
+        function getFilteredTracks() {
+            const query = state.searchQuery.toLowerCase().trim();
+            return state.tracks.filter(track => {
+                if (state.activeTab === 'favorites' && !track.isFavorite) return false;
+                if (state.activeTab === 'demos' && !track.isDemo) return false;
 
-            state.currentIndex = index;
-            const track = state.playlist[index];
+                if (query) {
+                    const matchTitle = track.title.toLowerCase().includes(query);
+                    const matchArtist = track.artist.toLowerCase().includes(query);
+                    const matchAlbum = (track.album || '').toLowerCase().includes(query);
+                    return matchTitle || matchArtist || matchAlbum;
+                }
+                return true;
+            });
+        }
 
+        function getCurrentTrack() {
+            return state.tracks.find(t => t.id === state.currentTrackId) || null;
+        }
+
+        function playTrackById(trackId, autoPlay = true) {
+            const track = state.tracks.find(t => t.id === trackId);
+            if (!track) return;
+
+            state.currentTrackId = track.id;
             dom.audio.src = track.url;
             dom.audio.load();
 
-            // Actualizar UI de información
+            // Actualizar UI de pista activa
             dom.trackTitle.textContent = track.title;
             dom.trackTitle.title = track.title;
             dom.trackArtist.textContent = track.artist;
+            dom.trackAlbum.textContent = track.album || 'Biblioteca local';
             dom.trackFormat.textContent = track.format;
-            dom.trackIndexBadge.textContent = `Pista ${index + 1} de ${state.playlist.length}`;
-            
-            // Mostrar u ocultar etiqueta "Demo"
-            if (track.isDemo) {
-                dom.demoBadge.classList.remove('hidden');
+
+            const activeQueue = getFilteredTracks();
+            const posInQueue = activeQueue.findIndex(t => t.id === track.id);
+            dom.trackIndexBadge.textContent = posInQueue >= 0
+                ? `${posInQueue + 1} de ${activeQueue.length}`
+                : `1 de ${state.tracks.length}`;
+
+            // Etiqueta Demo vs Guardada
+            dom.trackOriginBadge.textContent = track.isDemo ? 'Demo' : 'Guardada';
+
+            // Carátula ID3 o arte con gradiente
+            if (track.coverBase64) {
+                dom.albumCoverImg.src = track.coverBase64;
+                dom.albumCoverImg.classList.remove('hidden');
+                dom.albumDefaultIcon.classList.add('hidden');
             } else {
-                dom.demoBadge.classList.add('hidden');
+                dom.albumCoverImg.classList.add('hidden');
+                dom.albumDefaultIcon.classList.remove('hidden');
+                dom.albumGradient.className = `absolute inset-0 bg-gradient-to-br ${track.gradient || 'from-emerald-600/40 via-teal-700/20 to-zinc-900'}`;
             }
 
-            // Actualizar color del gradiente de carátula
-            dom.albumGradient.className = `absolute inset-0 bg-gradient-to-tr ${track.gradient || 'from-emerald-600/30 via-teal-500/10 to-purple-600/30'} opacity-80 transition-all duration-500`;
+            updateCurrentFavButtonUI(track.isFavorite);
+            updateMediaSession(track);
 
-            // Resetear barra de progreso
             dom.progressBar.value = 0;
             updateSliderFill(dom.progressBar, 0);
             dom.currentTime.textContent = '00:00';
@@ -638,20 +1448,22 @@
         }
 
         async function playAudio() {
-            if (state.playlist.length === 0) {
-                showToast('Agrega archivos MP3 para comenzar a reproducir', 'info');
+            if (!state.currentTrackId && state.tracks.length > 0) {
+                playTrackById(state.tracks[0].id, true);
                 return;
             }
+            if (!state.currentTrackId) return;
 
             try {
-                initAudioContext();
+                initAudioGraph();
                 await dom.audio.play();
                 state.isPlaying = true;
+                if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
                 updatePlayPauseUI(true);
                 renderPlaylist();
-            } catch (error) {
-                console.error('Error al reproducir audio:', error);
-                showToast('No se pudo reproducir este archivo de audio', 'error');
+            } catch (err) {
+                console.error('Error al reproducir:', err);
+                showToast('Toca de nuevo para iniciar el audio', 'info');
                 state.isPlaying = false;
                 updatePlayPauseUI(false);
             }
@@ -660,6 +1472,7 @@
         function pauseAudio() {
             dom.audio.pause();
             state.isPlaying = false;
+            if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
             updatePlayPauseUI(false);
             renderPlaylist();
         }
@@ -673,343 +1486,294 @@
         }
 
         function playNext(fromEnded = false) {
-            if (state.playlist.length === 0) return;
+            const queue = getFilteredTracks().length > 0 ? getFilteredTracks() : state.tracks;
+            if (queue.length === 0) return;
 
-            // Si terminó la canción y está en modo "Repetir Una"
             if (fromEnded && state.repeatMode === 'one') {
                 dom.audio.currentTime = 0;
                 playAudio();
                 return;
             }
 
-            // Si terminó la última canción y repetir está desactivado
-            if (fromEnded && state.repeatMode === 'none' && !state.isShuffle && state.currentIndex === state.playlist.length - 1) {
+            const currentIdx = queue.findIndex(t => t.id === state.currentTrackId);
+
+            if (fromEnded && state.repeatMode === 'none' && !state.isShuffle && currentIdx === queue.length - 1) {
                 pauseAudio();
                 dom.audio.currentTime = 0;
                 return;
             }
 
-            let nextIndex;
-            if (state.isShuffle && state.playlist.length > 1) {
-                // Elegir un índice aleatorio distinto al actual
+            let nextIdx;
+            if (state.isShuffle && queue.length > 1) {
                 do {
-                    nextIndex = Math.floor(Math.random() * state.playlist.length);
-                } while (nextIndex === state.currentIndex);
+                    nextIdx = Math.floor(Math.random() * queue.length);
+                } while (nextIdx === currentIdx);
             } else {
-                nextIndex = (state.currentIndex + 1) % state.playlist.length;
+                nextIdx = (currentIdx + 1) % queue.length;
             }
 
-            loadTrack(nextIndex, true);
+            playTrackById(queue[nextIdx].id, true);
         }
 
         function playPrev() {
-            if (state.playlist.length === 0) return;
+            const queue = getFilteredTracks().length > 0 ? getFilteredTracks() : state.tracks;
+            if (queue.length === 0) return;
 
-            // Si lleva más de 3 segundos reproducidos, reiniciar la canción actual
             if (dom.audio.currentTime > 3) {
                 dom.audio.currentTime = 0;
                 return;
             }
 
-            let prevIndex;
-            if (state.isShuffle && state.playlist.length > 1) {
+            const currentIdx = queue.findIndex(t => t.id === state.currentTrackId);
+            let prevIdx;
+            if (state.isShuffle && queue.length > 1) {
                 do {
-                    prevIndex = Math.floor(Math.random() * state.playlist.length);
-                } while (prevIndex === state.currentIndex);
+                    prevIdx = Math.floor(Math.random() * queue.length);
+                } while (prevIdx === currentIdx);
             } else {
-                prevIndex = (state.currentIndex - 1 + state.playlist.length) % state.playlist.length;
+                prevIdx = (currentIdx - 1 + queue.length) % queue.length;
             }
 
-            loadTrack(prevIndex, true);
+            playTrackById(queue[prevIdx].id, true);
         }
 
-        function toggleShuffle() {
-            state.isShuffle = !state.isShuffle;
-            if (state.isShuffle) {
-                dom.btnShuffle.classList.replace('text-zinc-400', 'text-emerald-400');
-                dom.shuffleDot.classList.remove('hidden');
-                showToast('Modo aleatorio activado');
-            } else {
-                dom.btnShuffle.classList.replace('text-emerald-400', 'text-zinc-400');
-                dom.shuffleDot.classList.add('hidden');
-                showToast('Modo aleatorio desactivado');
-            }
-        }
-
-        function cycleRepeatMode() {
-            const modes = ['none', 'all', 'one'];
-            const nextIdx = (modes.indexOf(state.repeatMode) + 1) % modes.length;
-            state.repeatMode = modes[nextIdx];
-
-            dom.repeatOneBadge.classList.add('hidden');
-            dom.repeatDot.classList.add('hidden');
-            dom.btnRepeat.classList.replace('text-emerald-400', 'text-zinc-400');
-
-            if (state.repeatMode === 'all') {
-                dom.btnRepeat.classList.replace('text-zinc-400', 'text-emerald-400');
-                dom.repeatDot.classList.remove('hidden');
-                dom.btnRepeat.title = 'Repetir: Toda la lista';
-                showToast('Repetir toda la lista');
-            } else if (state.repeatMode === 'one') {
-                dom.btnRepeat.classList.replace('text-zinc-400', 'text-emerald-400');
-                dom.repeatOneBadge.classList.remove('hidden');
-                dom.btnRepeat.title = 'Repetir: Pista actual';
-                showToast('Repetir pista actual');
-            } else {
-                dom.btnRepeat.title = 'Repetir: Desactivado';
-                showToast('Repetición desactivada');
-            }
-        }
-
-        // ----------------------------------------------------------------------------
-        // 6. GESTIÓN DE ARCHIVOS LOCALES Y PLAYLIST
-        // ----------------------------------------------------------------------------
-        /**
-         * Procesa una lista de archivos File subidos por input o Drag & Drop
-         */
-        function handleFilesUpload(fileList) {
-            const files = Array.from(fileList);
-            const audioFiles = files.filter(file => 
-                file.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|flac)$/i.test(file.name)
-            );
-
-            if (audioFiles.length === 0) {
-                showToast('Por favor selecciona archivos de audio válidos (MP3, WAV, OGG)', 'error');
-                return;
-            }
-
-            const gradients = [
-                'from-emerald-500/40 via-teal-500/20 to-cyan-600/40',
-                'from-blue-600/40 via-indigo-500/20 to-violet-600/40',
-                'from-rose-500/40 via-pink-500/20 to-purple-600/40',
-                'from-amber-500/40 via-orange-500/20 to-red-600/40'
-            ];
-
-            const wasEmpty = state.playlist.length === 0;
-            const firstNewIndex = state.playlist.length;
-
-            audioFiles.forEach((file, idx) => {
-                const objectUrl = URL.createObjectURL(file);
-                // Limpiar extensión del nombre del archivo para usarlo como título
-                const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
-                const ext = file.name.split('.').pop().toUpperCase();
-
-                const trackObj = {
-                    id: `local-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-                    title: cleanTitle,
-                    artist: 'Archivo Local',
-                    duration: null, // Se calculará al leer metadatos
-                    url: objectUrl,
-                    isDemo: false,
-                    format: `${ext} • ${(file.size / (1024 * 1024)).toFixed(1)} MB`,
-                    gradient: gradients[(firstNewIndex + idx) % gradients.length]
-                };
-
-                // Leer duración real en segundo plano usando un elemento Audio temporal
-                extractAudioDuration(trackObj);
-                state.playlist.push(trackObj);
-            });
-
-            renderPlaylist();
-            showToast(`${audioFiles.length} ${audioFiles.length === 1 ? 'canción añadida' : 'canciones añadidas'}`, 'success');
-
-            // Si la lista estaba vacía o solo tenía demos y el usuario subió su música, cargar la primera subida
-            if (wasEmpty) {
-                loadTrack(0, true);
-            } else {
-                dom.trackIndexBadge.textContent = `Pista ${state.currentIndex + 1} de ${state.playlist.length}`;
-            }
-        }
-
-        /**
-         * Extrae la duración en segundos de una pista local para mostrarla en la lista
-         */
-        function extractAudioDuration(trackObj) {
-            const tempAudio = new Audio();
-            tempAudio.preload = 'metadata';
-            tempAudio.src = trackObj.url;
-            tempAudio.addEventListener('loadedmetadata', () => {
-                if (isFinite(tempAudio.duration)) {
-                    trackObj.duration = tempAudio.duration;
-                    renderPlaylist();
-                    // Si es la canción activa, actualizar duración total
-                    if (state.playlist[state.currentIndex]?.id === trackObj.id) {
-                        dom.totalDuration.textContent = formatTime(trackObj.duration);
-                    }
-                }
-                tempAudio.src = ''; // Liberar referencia temporal
-            });
-        }
-
-        /**
-         * Elimina una canción de la lista y libera la memoria de su URL.createObjectURL
-         */
-        function removeTrack(id, event) {
+        function toggleFavorite(trackId, event) {
             if (event) event.stopPropagation();
+            const track = state.tracks.find(t => t.id === trackId);
+            if (!track) return;
 
-            const indexToRemove = state.playlist.findIndex(t => t.id === id);
-            if (indexToRemove === -1) return;
-
-            const trackToRemove = state.playlist[indexToRemove];
-
-            // Liberar memoria del Blob URL
-            if (trackToRemove.url && trackToRemove.url.startsWith('blob:')) {
-                URL.revokeObjectURL(trackToRemove.url);
+            track.isFavorite = !track.isFavorite;
+            if (!track.isDemo) {
+                updateFavoriteInDB(track.id, track.isFavorite);
             }
 
-            const isRemovingCurrent = indexToRemove === state.currentIndex;
-            state.playlist.splice(indexToRemove, 1);
-
-            if (state.playlist.length === 0) {
-                pauseAudio();
-                dom.audio.src = '';
-                state.currentIndex = 0;
-                resetPlayerUI();
-                renderPlaylist();
-                return;
+            if (track.id === state.currentTrackId) {
+                updateCurrentFavButtonUI(track.isFavorite);
             }
 
-            if (isRemovingCurrent) {
-                // Si se eliminó la que sonaba, cargar la siguiente en esa misma posición
-                const nextIdx = indexToRemove >= state.playlist.length ? 0 : indexToRemove;
-                loadTrack(nextIdx, state.isPlaying);
-            } else if (indexToRemove < state.currentIndex) {
-                // Ajustar el índice actual si se eliminó una anterior
-                state.currentIndex--;
-                dom.trackIndexBadge.textContent = `Pista ${state.currentIndex + 1} de ${state.playlist.length}`;
-            } else {
-                dom.trackIndexBadge.textContent = `Pista ${state.currentIndex + 1} de ${state.playlist.length}`;
-            }
-
+            updateCountsUI();
             renderPlaylist();
+            showToast(track.isFavorite ? 'Añadida a Favoritas' : 'Quitada de Favoritas');
         }
 
-        /**
-         * Limpia toda la lista de reproducción y libera todas las URLs en memoria
-         */
-        function clearAllTracks() {
-            if (state.playlist.length === 0) return;
+        async function removeSingleTrack(trackId, event) {
+            if (event) event.stopPropagation();
+            const idx = state.tracks.findIndex(t => t.id === trackId);
+            if (idx === -1) return;
 
-            pauseAudio();
-            dom.audio.src = '';
+            const track = state.tracks[idx];
+            if (track.url && track.url.startsWith('blob:')) {
+                URL.revokeObjectURL(track.url);
+            }
 
-            state.playlist.forEach(track => {
-                if (track.url && track.url.startsWith('blob:')) {
-                    URL.revokeObjectURL(track.url);
-                }
-            });
+            if (!track.isDemo) {
+                await deleteSongFromDB(track.id);
+            }
 
-            state.playlist = [];
-            state.currentIndex = 0;
-            resetPlayerUI();
+            const wasCurrent = track.id === state.currentTrackId;
+            state.tracks.splice(idx, 1);
+
+            updateCountsUI();
             renderPlaylist();
-            showToast('Lista de reproducción vaciada');
+
+            if (wasCurrent) {
+                if (state.tracks.length > 0) {
+                    const nextTrack = state.tracks[Math.min(idx, state.tracks.length - 1)];
+                    playTrackById(nextTrack.id, state.isPlaying);
+                } else {
+                    pauseAudio();
+                    dom.audio.src = '';
+                    state.currentTrackId = null;
+                }
+            }
+
+            showToast('Canción eliminada');
         }
 
         // ----------------------------------------------------------------------------
-        // 7. ACTUALIZACIÓN DE INTERFAZ Y RENDERIZADO
+        // 9. TEMPORIZADOR DE APAGADO (SLEEP TIMER)
+        // ----------------------------------------------------------------------------
+        function startSleepTimer(minutes) {
+            cancelSleepTimer(false);
+            state.sleepSecondsRemaining = minutes * 60;
+
+            dom.timerBadge.textContent = `${minutes}m`;
+            dom.timerBadge.classList.remove('hidden');
+            dom.timerStatusBox.classList.remove('hidden');
+            updateTimerDisplay();
+
+            state.sleepTimerInterval = setInterval(() => {
+                state.sleepSecondsRemaining--;
+                updateTimerDisplay();
+
+                if (state.sleepSecondsRemaining <= 0) {
+                    cancelSleepTimer(false);
+                    pauseAudio();
+                    showToast('Temporizador finalizado: música pausada', 'info');
+                }
+            }, 1000);
+
+            closeModal(dom.timerModal);
+            showToast(`La música se pausará en ${minutes} minutos`, 'success');
+        }
+
+        function cancelSleepTimer(notify = true) {
+            if (state.sleepTimerInterval) {
+                clearInterval(state.sleepTimerInterval);
+                state.sleepTimerInterval = null;
+            }
+            state.sleepSecondsRemaining = 0;
+            dom.timerBadge.classList.add('hidden');
+            dom.timerStatusBox.classList.add('hidden');
+            if (notify) showToast('Temporizador cancelado');
+        }
+
+        function updateTimerDisplay() {
+            const mins = Math.floor(state.sleepSecondsRemaining / 60);
+            const secs = state.sleepSecondsRemaining % 60;
+            dom.timerCountdown.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            dom.timerBadge.textContent = `${Math.ceil(state.sleepSecondsRemaining / 60)}m`;
+        }
+
+        // ----------------------------------------------------------------------------
+        // 10. RENDERIZADO DE INTERFAZ Y UTILIDADES
         // ----------------------------------------------------------------------------
         function renderPlaylist() {
-            const query = state.searchQuery.toLowerCase().trim();
-            const filtered = state.playlist.filter(track => 
-                track.title.toLowerCase().includes(query) || 
-                track.artist.toLowerCase().includes(query)
-            );
-
-            dom.playlistCount.textContent = `${state.playlist.length} ${state.playlist.length === 1 ? 'pista' : 'pistas'}`;
+            const filtered = getFilteredTracks();
+            dom.playlistCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'pista' : 'pistas'}`;
             dom.playlistContainer.innerHTML = '';
 
-            if (state.playlist.length === 0) {
-                dom.playlistContainer.innerHTML = `
-                    <div class="h-full flex flex-col items-center justify-center text-center p-6 text-zinc-500">
-                        <i data-lucide="music-2" class="w-12 h-12 mb-3 text-zinc-700"></i>
-                        <p class="text-sm font-medium text-zinc-400">Tu lista está vacía</p>
-                        <p class="text-xs mt-1">Haz clic en "Cargar MP3" o arrastra tus canciones aquí</p>
-                    </div>
-                `;
-                lucide.createIcons();
-                return;
-            }
-
             if (filtered.length === 0) {
+                let emptyMsg = 'No hay canciones en esta vista';
+                let subMsg = 'Toca "Importar música del celular" para cargar tus MP3';
+                if (state.activeTab === 'favorites') {
+                    emptyMsg = 'Aún no tienes canciones favoritas';
+                    subMsg = 'Toca el ícono de corazón en cualquier canción para guardarla aquí';
+                } else if (state.searchQuery) {
+                    emptyMsg = `Sin resultados para "${escapeHtml(state.searchQuery)}"`;
+                    subMsg = 'Intenta buscar con otro nombre o artista';
+                }
+
                 dom.playlistContainer.innerHTML = `
                     <div class="h-full flex flex-col items-center justify-center text-center p-6 text-zinc-500">
-                        <i data-lucide="search-x" class="w-10 h-10 mb-2 text-zinc-700"></i>
-                        <p class="text-sm">No se encontraron canciones para "${escapeHtml(state.searchQuery)}"</p>
+                        <svg class="w-12 h-12 mb-3 text-zinc-700" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/>
+                        </svg>
+                        <p class="text-sm font-semibold text-zinc-300">${emptyMsg}</p>
+                        <p class="text-xs mt-1 max-w-xs">${subMsg}</p>
                     </div>
                 `;
-                lucide.createIcons();
                 return;
             }
 
-            filtered.forEach((track) => {
-                const realIndex = state.playlist.findIndex(t => t.id === track.id);
-                const isActive = realIndex === state.currentIndex;
+            filtered.forEach((track, index) => {
+                const isActive = track.id === state.currentTrackId;
 
-                const item = document.createElement('div');
-                item.className = `group flex items-center justify-between gap-3 p-2.5 rounded-xl cursor-pointer transition-all ${
-                    isActive 
-                        ? 'bg-emerald-500/15 border border-emerald-500/30 text-white' 
-                        : 'hover:bg-zinc-800/70 border border-transparent text-zinc-300'
+                const row = document.createElement('div');
+                row.className = `group flex items-center justify-between gap-2.5 p-2.5 rounded-2xl cursor-pointer transition-all ${
+                    isActive
+                        ? 'bg-spotify-accent/15 border border-spotify-accent/35'
+                        : 'hover:bg-spotify-highlight/80 active:bg-spotify-highlight border border-transparent'
                 }`;
 
-                item.onclick = () => {
+                row.onclick = () => {
                     if (isActive) {
                         togglePlayPause();
                     } else {
-                        loadTrack(realIndex, true);
+                        playTrackById(track.id, true);
                     }
                 };
 
-                // Indicador izquierdo (Número, icono Play o Ecualizador animado)
-                let leftIndicator = `<span class="text-xs font-medium text-zinc-500 w-5 text-center group-hover:hidden">${realIndex + 1}</span>
-                                     <i data-lucide="play" class="w-4 h-4 text-white hidden group-hover:block mx-auto fill-current"></i>`;
-
-                if (isActive && state.isPlaying) {
-                    leftIndicator = `
-                        <div class="flex items-end justify-center gap-0.5 h-4 w-5">
-                            <span class="eq-bar"></span>
-                            <span class="eq-bar"></span>
-                            <span class="eq-bar"></span>
+                // Miniatura de carátula o indicador numérico/ecualizador
+                let thumbHtml = '';
+                if (track.coverBase64) {
+                    thumbHtml = `
+                        <div class="w-10 h-10 rounded-xl overflow-hidden relative shrink-0 bg-spotify-card">
+                            <img src="${track.coverBase64}" alt="" class="w-full h-full object-cover">
+                            ${isActive && state.isPlaying ? `
+                                <div class="absolute inset-0 bg-black/60 flex items-end justify-center gap-0.5 pb-2.5">
+                                    <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+                                </div>` : ''}
                         </div>
                     `;
-                } else if (isActive) {
-                    leftIndicator = `<i data-lucide="volume-2" class="w-4 h-4 text-emerald-400 mx-auto"></i>`;
+                } else {
+                    let innerIcon = `<span class="text-xs font-bold text-zinc-400">${index + 1}</span>`;
+                    if (isActive && state.isPlaying) {
+                        innerIcon = `<div class="flex items-end justify-center gap-0.5 h-4"><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span></div>`;
+                    } else if (isActive) {
+                        innerIcon = `<svg class="w-4 h-4 text-spotify-accent" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>`;
+                    }
+                    thumbHtml = `
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${track.gradient || 'from-zinc-700 to-zinc-900'} flex items-center justify-center shrink-0 border border-white/5">
+                            ${innerIcon}
+                        </div>
+                    `;
                 }
 
-                item.innerHTML = `
+                row.innerHTML = `
                     <div class="flex items-center gap-3 min-w-0 flex-1">
-                        <div class="w-6 flex items-center justify-center shrink-0">
-                            ${leftIndicator}
-                        </div>
+                        ${thumbHtml}
                         <div class="min-w-0 flex-1">
-                            <p class="text-sm font-semibold truncate ${isActive ? 'text-emerald-400' : 'text-zinc-100'}">
+                            <p class="text-sm font-semibold truncate ${isActive ? 'text-spotify-accent' : 'text-white'}">
                                 ${escapeHtml(track.title)}
                             </p>
-                            <div class="flex items-center gap-2 text-xs text-zinc-500">
+                            <div class="flex items-center gap-1.5 text-xs text-spotify-subtext truncate">
                                 <span class="truncate">${escapeHtml(track.artist)}</span>
-                                ${track.isDemo ? '<span class="text-[10px] px-1.5 py-0.2 bg-zinc-800 text-zinc-400 rounded">Demo</span>' : ''}
+                                ${track.isDemo ? '<span class="text-[10px] px-1.5 bg-white/10 text-zinc-300 rounded">Demo</span>' : ''}
                             </div>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span class="text-xs text-zinc-400 tabular-nums">
+                    <div class="flex items-center gap-1 shrink-0">
+                        <span class="text-[11px] text-spotify-subtext tabular-nums mr-1">
                             ${track.duration ? formatTime(track.duration) : '--:--'}
                         </span>
-                        <button class="btn-delete p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-zinc-900/80 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all" title="Eliminar de la lista">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <button class="btn-fav p-2 rounded-full hover:bg-white/10 transition-colors ${track.isFavorite ? 'text-spotify-accent' : 'text-zinc-500 hover:text-white'}" title="Favorita">
+                            <svg class="w-4 h-4" fill="${track.isFavorite ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                            </svg>
                         </button>
+                        ${!track.isDemo ? `
+                            <button class="btn-del p-2 rounded-full text-zinc-500 hover:text-rose-400 hover:bg-white/10 transition-colors" title="Eliminar">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                </svg>
+                            </button>
+                        ` : ''}
                     </div>
                 `;
 
-                // Asignar evento de eliminación sin disparar reproducción
-                const deleteBtn = item.querySelector('.btn-delete');
-                deleteBtn.addEventListener('click', (e) => removeTrack(track.id, e));
+                row.querySelector('.btn-fav').addEventListener('click', (e) => toggleFavorite(track.id, e));
+                const delBtn = row.querySelector('.btn-del');
+                if (delBtn) {
+                    delBtn.addEventListener('click', (e) => removeSingleTrack(track.id, e));
+                }
 
-                dom.playlistContainer.appendChild(item);
+                dom.playlistContainer.appendChild(row);
             });
+        }
 
-            lucide.createIcons();
+        function updateCountsUI() {
+            const savedCount = state.tracks.filter(t => !t.isDemo).length;
+            const favCount = state.tracks.filter(t => t.isFavorite).length;
+            const demoCount = state.tracks.filter(t => t.isDemo).length;
+
+            dom.countAll.textContent = state.tracks.length;
+            dom.countFav.textContent = favCount;
+            dom.countDemo.textContent = demoCount;
+
+            dom.dbStatusLabel.textContent = savedCount > 0
+                ? `${savedCount} ${savedCount === 1 ? 'canción guardada' : 'canciones guardadas'} offline`
+                : 'Biblioteca Offline Lista';
+        }
+
+        function updateTabsUI() {
+            dom.tabBtns.forEach(btn => {
+                if (btn.dataset.tab === state.activeTab) {
+                    btn.className = 'tab-btn py-1.5 text-xs font-semibold rounded-lg bg-spotify-highlight text-white transition-all';
+                } else {
+                    btn.className = 'tab-btn py-1.5 text-xs font-semibold rounded-lg text-spotify-subtext hover:text-white transition-all';
+                }
+            });
         }
 
         function updatePlayPauseUI(playing) {
@@ -1017,104 +1781,159 @@
                 dom.iconPlay.classList.add('hidden');
                 dom.iconPause.classList.remove('hidden');
                 dom.playbackStatus.textContent = 'Reproduciendo';
-                dom.statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-ping';
+                dom.statusDot.className = 'w-2 h-2 rounded-full bg-spotify-accent animate-ping';
                 dom.visualizerPlaceholder.classList.add('hidden');
-                dom.albumIcon.classList.add('animate-spin');
-                dom.albumIcon.style.animationDuration = '12s';
+                dom.discSvg.classList.add('spin-disc');
             } else {
                 dom.iconPlay.classList.remove('hidden');
                 dom.iconPause.classList.add('hidden');
                 dom.playbackStatus.textContent = 'En pausa';
                 dom.statusDot.className = 'w-2 h-2 rounded-full bg-zinc-500';
-                dom.albumIcon.classList.remove('animate-spin');
+                dom.discSvg.classList.remove('spin-disc');
             }
         }
 
-        function resetPlayerUI() {
-            dom.trackTitle.textContent = 'Sin canciones cargadas';
-            dom.trackArtist.textContent = 'Sube tus archivos MP3 para empezar';
-            dom.trackFormat.textContent = '---';
-            dom.trackIndexBadge.textContent = '0 pistas';
-            dom.demoBadge.classList.add('hidden');
-            dom.currentTime.textContent = '00:00';
-            dom.totalDuration.textContent = '00:00';
-            dom.progressBar.value = 0;
-            updateSliderFill(dom.progressBar, 0);
-            dom.visualizerPlaceholder.classList.remove('hidden');
-            updatePlayPauseUI(false);
+        function updateCurrentFavButtonUI(isFav) {
+            if (isFav) {
+                dom.btnCurrentFav.classList.replace('text-spotify-subtext', 'text-spotify-accent');
+                dom.iconCurrentFav.setAttribute('fill', 'currentColor');
+            } else {
+                dom.btnCurrentFav.classList.replace('text-spotify-accent', 'text-spotify-subtext');
+                dom.iconCurrentFav.setAttribute('fill', 'none');
+            }
         }
 
-        /**
-         * Pinta el relleno de progreso de los inputs range (progreso y volumen)
-         */
         function updateSliderFill(slider, percentage) {
             const clamped = Math.max(0, Math.min(100, percentage));
-            slider.style.background = `linear-gradient(to right, #10b981 ${clamped}%, #27272a ${clamped}%)`;
+            slider.style.background = `linear-gradient(to right, #1DB954 ${clamped}%, #2e2e2e ${clamped}%)`;
         }
 
-        /**
-         * Muestra notificaciones flotantes no intrusivas
-         */
+        function openModal(modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
         function showToast(message, type = 'default') {
             const toast = document.createElement('div');
-            const colors = {
-                success: 'border-emerald-500/40 bg-zinc-900/95 text-emerald-300',
-                error: 'border-rose-500/40 bg-zinc-900/95 text-rose-300',
-                info: 'border-sky-500/40 bg-zinc-900/95 text-sky-300',
-                default: 'border-zinc-700 bg-zinc-900/95 text-zinc-200'
+            const styles = {
+                success: 'border-spotify-accent/50 bg-spotify-elevated/95 text-spotify-accent',
+                error: 'border-rose-500/50 bg-spotify-elevated/95 text-rose-300',
+                info: 'border-sky-500/50 bg-spotify-elevated/95 text-sky-300',
+                default: 'border-white/15 bg-spotify-elevated/95 text-white'
             };
 
-            toast.className = `px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md text-xs font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-0 opacity-100 ${colors[type] || colors.default}`;
-            toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
-
+            toast.className = `px-4 py-3 rounded-2xl border shadow-2xl backdrop-blur-md text-xs font-semibold text-center sm:text-left transition-all duration-300 ${styles[type] || styles.default}`;
+            toast.textContent = message;
             dom.toastContainer.appendChild(toast);
 
             setTimeout(() => {
                 toast.classList.add('opacity-0', '-translate-y-2');
                 setTimeout(() => toast.remove(), 300);
-            }, 2800);
+            }, 3000);
         }
 
-        // Utilidades
-        function formatTime(seconds) {
-            if (!isFinite(seconds) || seconds < 0) return '00:00';
-            const mins = Math.floor(seconds / 60);
-            const secs = Math.floor(seconds % 60);
-            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        function getRandomGradient(seedStr) {
+            const palettes = [
+                'from-emerald-600/50 via-teal-700/30 to-zinc-900',
+                'from-purple-600/50 via-indigo-700/30 to-zinc-900',
+                'from-rose-600/50 via-pink-700/30 to-zinc-900',
+                'from-amber-500/50 via-orange-700/30 to-zinc-900',
+                'from-sky-500/50 via-blue-700/30 to-zinc-900',
+                'from-fuchsia-600/50 via-violet-800/30 to-zinc-900'
+            ];
+            let hash = 0;
+            for (let i = 0; i < seedStr.length; i++) {
+                hash = seedStr.charCodeAt(i) + ((hash << 5) - hash);
+            }
+            return palettes[Math.abs(hash) % palettes.length];
+        }
+
+        function formatTime(sec) {
+            if (!isFinite(sec) || sec < 0) return '00:00';
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
         }
 
         function escapeHtml(str) {
             const div = document.createElement('div');
-            div.textContent = str;
+            div.textContent = str || '';
             return div.innerHTML;
         }
 
         // ----------------------------------------------------------------------------
-        // 8. EVENT LISTENERS (CONTROLES, AUDIO, DRAG & DROP, TECLADO)
+        // 11. EVENTOS DE INTERFAZ, TECLADO Y GESTOS
         // ----------------------------------------------------------------------------
         function setupEventListeners() {
-            // Botón de carga y selector de archivos
-            dom.btnUpload.addEventListener('click', () => dom.fileInput.click());
+            // Botones de importación móvil y de carpetas
+            dom.btnImportFiles.addEventListener('click', () => dom.fileInput.click());
+            dom.btnImportFolder.addEventListener('click', () => dom.folderInput.click());
+            dom.btnImportFolderMobile.addEventListener('click', () => dom.folderInput.click());
+
             dom.fileInput.addEventListener('change', (e) => {
-                if (e.target.files.length > 0) {
-                    handleFilesUpload(e.target.files);
-                    e.target.value = ''; // Permitir volver a subir el mismo archivo si se borró
+                if (e.target.files && e.target.files.length > 0) {
+                    handleImportFiles(e.target.files);
+                    e.target.value = '';
                 }
             });
 
-            // Controles de reproducción
+            dom.folderInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                    handleImportFiles(e.target.files);
+                    e.target.value = '';
+                }
+            });
+
+            // Controles principales
             dom.btnPlayPause.addEventListener('click', togglePlayPause);
             dom.btnNext.addEventListener('click', () => playNext(false));
             dom.btnPrev.addEventListener('click', playPrev);
-            dom.btnShuffle.addEventListener('click', toggleShuffle);
-            dom.btnRepeat.addEventListener('click', cycleRepeatMode);
 
-            // Eventos nativos del elemento <audio>
+            dom.btnShuffle.addEventListener('click', () => {
+                state.isShuffle = !state.isShuffle;
+                dom.btnShuffle.classList.toggle('text-spotify-accent', state.isShuffle);
+                dom.btnShuffle.classList.toggle('text-spotify-subtext', !state.isShuffle);
+                dom.shuffleDot.classList.toggle('hidden', !state.isShuffle);
+                showToast(state.isShuffle ? 'Modo aleatorio activado' : 'Modo aleatorio desactivado');
+            });
+
+            dom.btnRepeat.addEventListener('click', () => {
+                const modes = ['none', 'all', 'one'];
+                state.repeatMode = modes[(modes.indexOf(state.repeatMode) + 1) % modes.length];
+
+                dom.repeatOneBadge.classList.add('hidden');
+                dom.repeatDot.classList.add('hidden');
+                dom.btnRepeat.classList.remove('text-spotify-accent');
+                dom.btnRepeat.classList.add('text-spotify-subtext');
+
+                if (state.repeatMode === 'all') {
+                    dom.btnRepeat.classList.replace('text-spotify-subtext', 'text-spotify-accent');
+                    dom.repeatDot.classList.remove('hidden');
+                    showToast('Repetir toda la lista');
+                } else if (state.repeatMode === 'one') {
+                    dom.btnRepeat.classList.replace('text-spotify-subtext', 'text-spotify-accent');
+                    dom.repeatOneBadge.classList.remove('hidden');
+                    showToast('Repetir canción actual');
+                } else {
+                    showToast('Repetición desactivada');
+                }
+            });
+
+            dom.btnCurrentFav.addEventListener('click', () => {
+                if (state.currentTrackId) toggleFavorite(state.currentTrackId);
+            });
+
+            // Eventos nativos <audio>
             dom.audio.addEventListener('timeupdate', () => {
                 if (!dom.audio.duration) return;
-                const percent = (dom.audio.currentTime / dom.audio.duration) * 100;
-                dom.progressBar.value = percent;
-                updateSliderFill(dom.progressBar, percent);
+                const pct = (dom.audio.currentTime / dom.audio.duration) * 100;
+                dom.progressBar.value = pct;
+                updateSliderFill(dom.progressBar, pct);
                 dom.currentTime.textContent = formatTime(dom.audio.currentTime);
             });
 
@@ -1122,21 +1941,19 @@
                 dom.totalDuration.textContent = formatTime(dom.audio.duration);
             });
 
-            dom.audio.addEventListener('ended', () => {
-                playNext(true);
-            });
+            dom.audio.addEventListener('ended', () => playNext(true));
 
-            // Adelantar/retroceder con la barra de progreso
+            // Barra de progreso táctil
             dom.progressBar.addEventListener('input', (e) => {
-                const percent = parseFloat(e.target.value);
-                updateSliderFill(dom.progressBar, percent);
+                const pct = parseFloat(e.target.value);
+                updateSliderFill(dom.progressBar, pct);
                 if (dom.audio.duration) {
-                    dom.audio.currentTime = (percent / 100) * dom.audio.duration;
+                    dom.audio.currentTime = (pct / 100) * dom.audio.duration;
                     dom.currentTime.textContent = formatTime(dom.audio.currentTime);
                 }
             });
 
-            // Control de Volumen y Silencio
+            // Volumen
             dom.volumeSlider.addEventListener('input', (e) => {
                 const val = parseFloat(e.target.value);
                 state.volume = val;
@@ -1144,26 +1961,36 @@
                 dom.audio.volume = val;
                 dom.audio.muted = state.isMuted;
                 updateSliderFill(dom.volumeSlider, val * 100);
-                updateVolumeIcon();
+                dom.iconVolHigh.classList.toggle('hidden', state.isMuted);
+                dom.iconVolMute.classList.toggle('hidden', !state.isMuted);
             });
 
             dom.btnMute.addEventListener('click', () => {
                 state.isMuted = !state.isMuted;
                 dom.audio.muted = state.isMuted;
                 if (state.isMuted) {
-                    updateSliderFill(dom.volumeSlider, 0);
                     dom.volumeSlider.value = 0;
+                    updateSliderFill(dom.volumeSlider, 0);
                 } else {
-                    const restoreVol = state.volume > 0 ? state.volume : 0.5;
-                    state.volume = restoreVol;
-                    dom.audio.volume = restoreVol;
-                    dom.volumeSlider.value = restoreVol;
-                    updateSliderFill(dom.volumeSlider, restoreVol * 100);
+                    const restore = state.volume > 0 ? state.volume : 0.7;
+                    state.volume = restore;
+                    dom.audio.volume = restore;
+                    dom.volumeSlider.value = restore;
+                    updateSliderFill(dom.volumeSlider, restore * 100);
                 }
-                updateVolumeIcon();
+                dom.iconVolHigh.classList.toggle('hidden', state.isMuted);
+                dom.iconVolMute.classList.toggle('hidden', !state.isMuted);
             });
 
-            // Buscador de Playlist
+            // Pestañas de filtro y buscador
+            dom.tabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.activeTab = btn.dataset.tab;
+                    updateTabsUI();
+                    renderPlaylist();
+                });
+            });
+
             dom.searchInput.addEventListener('input', (e) => {
                 state.searchQuery = e.target.value;
                 dom.btnClearSearch.classList.toggle('hidden', state.searchQuery === '');
@@ -1177,9 +2004,78 @@
                 renderPlaylist();
             });
 
-            dom.btnClearAll.addEventListener('click', clearAllTracks);
+            // Modal de Ecualizador
+            dom.btnOpenEq.addEventListener('click', () => openModal(dom.eqModal));
+            dom.btnCloseEq.addEventListener('click', () => closeModal(dom.eqModal));
+            dom.eqModal.addEventListener('click', (e) => {
+                if (e.target === dom.eqModal) closeModal(dom.eqModal);
+            });
 
-            // Soporte Drag & Drop en toda la ventana
+            dom.toggleBassBoost.addEventListener('change', (e) => {
+                state.bassBoostEnabled = e.target.checked;
+                if (state.bassBoostFilter) {
+                    state.bassBoostFilter.gain.value = state.bassBoostEnabled ? 6 : 0;
+                }
+                updateEqIndicator();
+                showToast(state.bassBoostEnabled ? 'Bass Boost activado' : 'Bass Boost desactivado');
+            });
+
+            dom.eqSliders.forEach(slider => {
+                slider.addEventListener('input', (e) => {
+                    const band = parseInt(e.target.dataset.band, 10);
+                    const gain = parseFloat(e.target.value);
+                    applyEqBandGain(band, gain);
+                });
+            });
+
+            dom.eqPresetBtns.forEach(btn => {
+                btn.addEventListener('click', () => applyEqPreset(btn.dataset.preset));
+            });
+
+            // Modal de Temporizador (Sleep Timer)
+            dom.btnOpenTimer.addEventListener('click', () => openModal(dom.timerModal));
+            dom.btnCloseTimer.addEventListener('click', () => closeModal(dom.timerModal));
+            dom.timerModal.addEventListener('click', (e) => {
+                if (e.target === dom.timerModal) closeModal(dom.timerModal);
+            });
+
+            dom.timerOptionBtns.forEach(btn => {
+                btn.addEventListener('click', () => startSleepTimer(parseInt(btn.dataset.minutes, 10)));
+            });
+            dom.btnCancelTimer.addEventListener('click', () => cancelSleepTimer(true));
+
+            // Vaciar biblioteca guardada (con modal de confirmación)
+            dom.btnClearSaved.addEventListener('click', () => {
+                const hasSaved = state.tracks.some(t => !t.isDemo);
+                if (!hasSaved) {
+                    showToast('No tienes canciones importadas para eliminar', 'info');
+                    return;
+                }
+                openModal(dom.confirmModal);
+            });
+
+            dom.btnConfirmCancel.addEventListener('click', () => closeModal(dom.confirmModal));
+            dom.btnConfirmAccept.addEventListener('click', async () => {
+                closeModal(dom.confirmModal);
+                await clearAllSavedSongsDB();
+
+                // Liberar URLs en memoria y conservar solo las pistas Demo
+                state.tracks.forEach(t => {
+                    if (!t.isDemo && t.url && t.url.startsWith('blob:')) {
+                        URL.revokeObjectURL(t.url);
+                    }
+                });
+                state.tracks = state.tracks.filter(t => t.isDemo);
+
+                updateCountsUI();
+                renderPlaylist();
+                if (state.tracks.length > 0) {
+                    playTrackById(state.tracks[0].id, false);
+                }
+                showToast('Biblioteca importada vaciada');
+            });
+
+            // Arrastrar y soltar en PC
             let dragCounter = 0;
             window.addEventListener('dragenter', (e) => {
                 e.preventDefault();
@@ -1187,7 +2083,6 @@
                 dom.dropOverlay.classList.remove('hidden');
                 dom.dropOverlay.classList.add('flex');
             });
-
             window.addEventListener('dragleave', (e) => {
                 e.preventDefault();
                 dragCounter--;
@@ -1197,67 +2092,65 @@
                     dom.dropOverlay.classList.remove('flex');
                 }
             });
-
-            window.addEventListener('dragover', (e) => {
-                e.preventDefault();
-            });
-
+            window.addEventListener('dragover', (e) => e.preventDefault());
             window.addEventListener('drop', (e) => {
                 e.preventDefault();
                 dragCounter = 0;
                 dom.dropOverlay.classList.add('hidden');
                 dom.dropOverlay.classList.remove('flex');
-
                 if (e.dataTransfer && e.dataTransfer.files.length > 0) {
-                    handleFilesUpload(e.dataTransfer.files);
+                    handleImportFiles(e.dataTransfer.files);
                 }
             });
 
-            // Atajos de teclado (Espacio = Play/Pausa, Flechas = Adelantar/Retroceder)
+            // Atajos de teclado
             window.addEventListener('keydown', (e) => {
                 if (document.activeElement === dom.searchInput) return;
-
                 if (e.code === 'Space') {
                     e.preventDefault();
                     togglePlayPause();
-                } else if (e.code === 'ArrowRight') {
-                    if (dom.audio.duration) dom.audio.currentTime = Math.min(dom.audio.duration, dom.audio.currentTime + 5);
-                } else if (e.code === 'ArrowLeft') {
-                    if (dom.audio.duration) dom.audio.currentTime = Math.max(0, dom.audio.currentTime - 5);
+                } else if (e.code === 'ArrowRight' && dom.audio.duration) {
+                    dom.audio.currentTime = Math.min(dom.audio.duration, dom.audio.currentTime + 5);
+                } else if (e.code === 'ArrowLeft' && dom.audio.duration) {
+                    dom.audio.currentTime = Math.max(0, dom.audio.currentTime - 5);
                 }
             });
 
-            // Redimensionar canvas responsivo
             window.addEventListener('resize', resizeCanvas);
         }
 
-        function updateVolumeIcon() {
-            let iconName = 'volume-2';
-            if (state.isMuted || state.volume === 0) {
-                iconName = 'volume-x';
-            } else if (state.volume < 0.5) {
-                iconName = 'volume-1';
-            }
-            dom.btnMute.innerHTML = `<i data-lucide="${iconName}" class="w-5 h-5"></i>`;
-            lucide.createIcons();
-        }
-
         // ----------------------------------------------------------------------------
-        // 9. INICIALIZACIÓN DE LA APLICACIÓN
+        // 12. INICIALIZACIÓN AL ABRIR LA APP / APK
         // ----------------------------------------------------------------------------
-        window.addEventListener('DOMContentLoaded', () => {
-            // Configurar volumen inicial
+        window.addEventListener('DOMContentLoaded', async () => {
             dom.audio.volume = state.volume;
             updateSliderFill(dom.volumeSlider, state.volume * 100);
             updateSliderFill(dom.progressBar, 0);
 
-            // Generar las 3 pistas demo en memoria
-            generateDemoTracks();
+            // 1. Abrir IndexedDB y recuperar canciones guardadas en el teléfono
+            let savedTracks = [];
+            try {
+                await openDatabase();
+                savedTracks = await loadSongsFromDB();
+            } catch (err) {
+                console.warn('No se pudo iniciar IndexedDB:', err);
+            }
 
-            // Cargar la primera pista demo (lista para reproducir)
-            loadTrack(0, false);
+            // 2. Generar las 3 pistas Demo integradas
+            const demoTracks = generateDemoTracks();
 
-            // Configurar eventos y visualizador
+            // 3. Unificar biblioteca (primero las canciones del usuario, luego las demos)
+            state.tracks = [...savedTracks, ...demoTracks];
+
+            updateCountsUI();
+            updateTabsUI();
+            renderPlaylist();
+
+            // 4. Cargar la primera canción disponible
+            if (state.tracks.length > 0) {
+                playTrackById(state.tracks[0].id, false);
+            }
+
             setupEventListeners();
             resizeCanvas();
             renderVisualizer();
